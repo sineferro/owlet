@@ -72,6 +72,18 @@ the files of the commit that was tagged before.
 `scripts/check-release-binary.sh` checks each program before it is released. A program may only link the modules that are listed
 in `scripts/release-modules.txt`, so add a new dependency there.
 
+## Other projects
+
+Two workflows check a change against the latest release of a project that owlet works with. They run on every pull request, on
+every push to `main` and by hand. They are advice: a change may need the other project to change too, so `full suite` does not
+include them and a release does not wait for them. If one fails, it shows what the next release of the other project must change.
+You can run their scripts with any source of that project, such as a clone next to this one:
+
+| Workflow | Script | What it does |
+| --- | --- | --- |
+| `tyto.yml` | `scripts/check-tyto.sh ../tyto` | Boots a small guest in tyto, and checks that the values of the machine and the removal of a part reach the state file and Mokka's files. The script's header lists what it needs |
+| `cuckoo.yml` | `scripts/check-copies.sh ../cuckoo` | Compares the three copied packages |
+
 ## Updating Mokka
 
 `go.mod` names the commit of Mokka that the library is built from. The patches are for that commit, and `scripts/build-mokka.sh`
