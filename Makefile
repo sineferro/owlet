@@ -3,7 +3,7 @@
 
 SHELL      := bash
 GO         ?= go
-GOLANGCI   ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+GOLANGCI   ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 NFPM       ?= github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
 FUZZTIME   ?= 30s
 CROSS_ARCH ?= amd64 arm64

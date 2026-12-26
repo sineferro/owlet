@@ -1,0 +1,75 @@
+name: tyto with this owlet
+# Runs this owlet in a virtual machine of the latest tyto release. Runs on every pull request, on every push to main and by hand.
+# A change may need a newer tyto on purpose, so no other workflow waits for this one, and branch protection does not require it.
+# If it fails, it shows what the next tyto must change.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tyto-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # The QEMU that tyto's own tests use. The runner's is too old for tyto.
+  QEMU_RELEASE: https://github.com/sineferro/qemu-build/releases/download/11.1.4-sineferro-1
+  QEMU_ARCHIVE: qemu-build-11.1.4-4706a1082965-linux-x86_64.tar.xz
+  QEMU_SHA256: 501879aac45ef40ff23505f373415eb47eea7df85c56d739f589931c8f3a5470
+jobs:
+  tyto:
+    name: the released tyto
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: the latest release of tyto
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view -R sineferro/tyto --json tagName --jq .tagName)
+          echo "tyto $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sineferro/tyto
+          ref: refs/tags/${{ steps.latest.outputs.tag }}
+          path: tyto
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tyto/go.sum
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/qemu-archive
+          key: qemu-${{ env.QEMU_SHA256 }}
+      - name: QEMU
+        run: |
+          got="$RUNNER_TEMP/qemu-archive/$QEMU_ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/qemu-archive" "$RUNNER_TEMP/qemu"
+          [ -f "$got" ] || curl -fsSL --retry 3 -o "$got" "$QEMU_RELEASE/$QEMU_ARCHIVE"
+          echo "$QEMU_SHA256  $got" | sha256sum -c -
+          tar -xJf "$got" -C "$RUNNER_TEMP/qemu" --strip-components=1
+          "$RUNNER_TEMP/qemu/bin/qemu-system-x86_64" -version
+          echo "QEMU=$RUNNER_TEMP/qemu/bin/qemu-system-x86_64" >> "$GITHUB_ENV"
+      # The guest runs on KVM if the runner has it, and is emulated otherwise.
+      - name: allow KVM
+        run: if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+      # The runner's own kernel is Azure's, and only root can read it.
+      - name: a kernel and busybox for the guest
+        run: |
+          sudo apt-get update -qq
+          mkdir "$RUNNER_TEMP/guest"
+          cd "$RUNNER_TEMP/guest"
+          kernel=$(apt-cache depends linux-image-virtual | sed -n 's/^ *Depends: \(linux-image-[0-9]\)/\1/p')
+          apt-get download busybox-static "$kernel"
+          for package in *.deb; do dpkg-deb -x "$package" .; done
+          echo "KERNEL=$(echo "$PWD"/boot/vmlinuz-*)" >> "$GITHUB_ENV"
+          echo "BUSYBOX=$PWD/usr/bin/busybox" >> "$GITHUB_ENV"
+      - name: owlet in a guest of it
+        run: scripts/check-tyto.sh tyto

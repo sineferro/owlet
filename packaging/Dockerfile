@@ -5,8 +5,8 @@ FROM ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2faf
 # The versions are not pinned: the archive keeps only the newest of each, so a pinned one disappears with the next update.
 RUN apt-get update && apt-get install -y --no-install-recommends \
   binutils ca-certificates gcc gcc-aarch64-linux-gnu git libc6-dev libc6-dev-arm64-cross make patch
-ADD --checksum=sha256:7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840 \
-  https://go.dev/dl/go1.27.4.linux-amd64.tar.gz /tmp/go.tar.gz
+ADD --checksum=sha256:174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 \
+  https://go.dev/dl/go1.27.5.linux-amd64.tar.gz /tmp/go.tar.gz
 RUN tar -C /usr/local -xf /tmp/go.tar.gz && rm /tmp/go.tar.gz
 ENV PATH=/usr/local/go/bin:/usr/bin:/bin CGO_ENABLED=1 GOFLAGS=-trimpath CGO_CFLAGS="-O2 -g -Wno-deprecated-declarations"
 WORKDIR /owlet

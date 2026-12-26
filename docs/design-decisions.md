@@ -96,6 +96,11 @@ Mokka, so that both understand it in the same way.
 **The boot does not wait for owlet.** Otherwise a silent simulator would hold it up. Only services that are ordered after owlet
 wait.
 
+**There is no container image.** Owlet needs the guest's port and has to start before the programs that use the GPUs, which a
+systemd unit does. A container that uses the GPUs needs only the library and the directory `/run/owlet/mokka`.
+
+**There is no tool that writes a cloud-init seed**, only examples, because your own user-data can take in the few lines.
+
 **A failed unit is restarted forever**, because the simulator may be repaired later.
 
 **The deb of `owlet-nvml` declares no conflict, and its script refuses to install instead.** With a conflict, `apt-get install -y`
