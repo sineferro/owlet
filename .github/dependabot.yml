@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      gomod:
+        update-types: [minor, patch]
+        # The patches in third_party/mokka fit exactly one commit of Mokka, so its update gets a pull request of its own.
+        exclude-patterns: ['github.com/NVIDIA/*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /packaging
+    schedule:
+      interval: weekly
+    ignore:
+      # This image is old on purpose, because of its glibc: the library then also runs with every later version.
+      - dependency-name: ubuntu
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']

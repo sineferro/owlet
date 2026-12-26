@@ -1,0 +1,89 @@
+Subject: Look for the config where owlet keeps it, and nowhere else
+
+The config is in memory, so nothing survives a reboot. /etc/nvml-mock is left alone, because someone may keep their own files
+there. Before this change, the library preferred config/config.yaml under the root directory that it is installed in, such as
+/config/config.yaml, and fell back to /opt/nvml-mock. In the same way, it preferred /config/topology.yaml to the one next to the
+config.
+
+Origin: made for owlet, against github.com/NVIDIA/k8s-test-infra at b48f03a8ca189bd7aa6931b9206204f88d94a73c, after 0003
+License: Apache-2.0, as the files that it changes, Copyright (c) 2025-2026 NVIDIA CORPORATION
+---
+--- a/pkg/gpu/mocknvml/engine/config.go
++++ b/pkg/gpu/mocknvml/engine/config.go
+@@ -11,7 +11,7 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ //
+-// Changed by the owlet project: no devices without a config that can be used.
++// Changed by the owlet project: no devices without a config that can be used, and where the config is.
+ 
+ // Package engine is the pure-Go mock NVML runtime driving the mocknvml bridge.
+ package engine
+@@ -40,9 +40,9 @@
+ 	configCacheMu   sync.Mutex
+ )
+ 
+-// cdiConfigPath is where the nvidia.com/gpu CDI spec mounts the node's config
+-// directory. A variable so tests can point it at a file they own.
+-var cdiConfigPath = "/etc/nvml-mock/config.yaml"
++// cdiConfigPath is where owlet keeps the config. A variable so tests can point
++// it at a file they own.
++var cdiConfigPath = "/run/owlet/mokka/config.yaml"
+ 
+ // nriConfigPath is the config the NRI plugin names in MOCK_NVML_CONFIG, under
+ // its default container overlay path. A variable so tests can point it at a
+@@ -158,7 +158,7 @@
+ 		}
+ 		return explicit
+ 	}
+-	candidates := []string{"/config/topology.yaml"}
++	var candidates []string
+ 	if configPath != "" {
+ 		candidates = append(candidates, filepath.Join(filepath.Dir(configPath), "topology.yaml"))
+ 	}
+@@ -186,31 +186,18 @@
+ // resolveConfigPath returns the config file this process should load, or ""
+ // when there is none:
+ //  1. MOCK_NVML_CONFIG env var (explicit path)
+-//  2. Auto-discover from /proc/self/maps (Linux only)
+-//  3. cdiConfigPath, when that file exists
+-//  4. nriConfigPath, when that file exists
+-//
+-// Step 3 serves containers given the library through the nvidia.com/gpu CDI
+-// spec: the toolkit resolving it applies the spec's mounts but drops its env
+-// (#747), and it mounts the library at /usr/lib64, outside the driver root
+-// that maps discovery walks up to. Step 4 serves processes in an NRI-served
+-// container whose launcher rebuilt the environment, such as a Slurm job, which
+-// gets the env of whoever ran srun rather than of the slurmd it runs under.
++//  2. cdiConfigPath, when that file exists
++//
++// A config beside the library or in the place of the NRI plugin is not looked
++// for: it would take the place of owlet's, or stand in for it.
+ func resolveConfigPath() string {
+ 	if configPath := os.Getenv("MOCK_NVML_CONFIG"); configPath != "" {
+ 		return configPath
+ 	}
+-	if configPath := discoverConfigPath(); configPath != "" {
+-		return configPath
+-	}
+ 	if _, err := os.Stat(cdiConfigPath); err == nil {
+ 		debugLog("[CONFIG] Using CDI-mounted config at %s\n", cdiConfigPath)
+ 		return cdiConfigPath
+ 	}
+-	if _, err := os.Stat(nriConfigPath); err == nil {
+-		debugLog("[CONFIG] Using NRI-mounted config at %s\n", nriConfigPath)
+-		return nriConfigPath
+-	}
+ 	return ""
+ }
+ 
+@@ -1524,8 +1511,7 @@
+ //
+ // Resolution order for the topology path:
+ //  1. MOCK_TOPOLOGY_CONFIG env var (explicit path)
+-//  2. /config/topology.yaml (canonical helm mount)
+-//  3. topology.yaml beside configPath, where the node agent stages it in the
++//  2. topology.yaml beside configPath, where the node agent stages it in the
+ //     driver tree. A process that finds the library and its config through
+ //     the driver root, as the DRA driver's kubelet plugin does, needs nothing
+ //     else to see the node's clique.

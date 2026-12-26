@@ -1,0 +1,77 @@
+Subject: Count the NVLinks that are there, not those that are up
+
+NVML_FI_DEV_NVLINK_LINK_COUNT is the number of links that exist. DCGM reads it once, and never looks at a link beyond it. DCGM
+also reads the error counters of a whole device, which are the sums over its links.
+
+Origin: made for owlet, against github.com/NVIDIA/k8s-test-infra at b48f03a8ca189bd7aa6931b9206204f88d94a73c, after 0001
+License: Apache-2.0, as the files that it changes, Copyright (c) 2025-2026 NVIDIA CORPORATION
+---
+--- a/pkg/gpu/mocknvml/engine/nvlink_fields.go
++++ b/pkg/gpu/mocknvml/engine/nvlink_fields.go
+@@ -11,7 +11,7 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ //
+-// Changed by the owlet project: links that go down at run time.
++// Changed by the owlet project: links that go down at run time, and a count of links that has those that are down.
+ 
+ package engine
+ 
+@@ -175,7 +175,7 @@
+ 
+ 	switch fieldID {
+ 	case fiNvlinkLinkCount:
+-		return FieldValueUint, uint64(f.ActiveLinkCount(d.index)), nvml.SUCCESS
++		return FieldValueUint, uint64(f.NumLinks(d.index)), nvml.SUCCESS
+ 
+ 	case fiNvlinkGetState:
+ 		l, ok := f.Link(d.index, link)
+@@ -305,6 +305,15 @@
+ 		fiNvlinkCountXmitDiscards, fiNvlinkCountLinkRecoverySuccessfulEvents,
+ 		fiNvlinkCountLinkRecoveryFailedEvents, fiNvlinkCountLinkRecoveryEvents,
+ 		fiNvlinkCountEffectiveErrors, fiNvlinkCountSymbolErrors:
++		if scopeID == math.MaxUint32 && f.NumLinks(d.index) > 0 { // all links of the device
++			var sum uint64
++			for l := range nvLinkMaxLinks {
++				if _, ok := f.Link(d.index, l); ok {
++					sum += d.nvLinkInjectedErrorCount(l)
++				}
++			}
++			return FieldValueUint64, sum, nvml.SUCCESS
++		}
+ 		if _, ok := f.Link(d.index, link); !ok {
+ 			return FieldValueUnsupported, 0, nvml.ERROR_NOT_SUPPORTED
+ 		}
+--- a/pkg/gpu/mocknvml/engine/topology.go
++++ b/pkg/gpu/mocknvml/engine/topology.go
+@@ -11,7 +11,7 @@
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
+ //
+-// Changed by the owlet project: links that go down at run time.
++// Changed by the owlet project: links that go down at run time, and a count of links that has those that are down.
+ 
+ package engine
+ 
+@@ -930,7 +930,9 @@
+ 	return f.nvlinkDeclaredLinks > 0 || f.NumLinks(dev) > 0
+ }
+ 
+-// NumLinks returns the number of resolved links for a device.
++// NumLinks returns the number of resolved links for a device, up or down. This
++// backs NVML_FI_DEV_NVLINK_LINK_COUNT, which nvidia-smi queries first to
++// decide how many links to enumerate for `nvlink -s/-c/-e`.
+ func (f *NodeFabric) NumLinks(dev int) int {
+ 	if dev < 0 || dev >= f.numDevices {
+ 		return 0
+@@ -982,9 +984,7 @@
+ 	return f.cpusOf[dev]
+ }
+ 
+-// ActiveLinkCount returns the number of active NVLinks on a device. This
+-// backs NVML_FI_DEV_NVLINK_LINK_COUNT, which nvidia-smi queries first to
+-// decide how many links to enumerate for `nvlink -s/-c/-e`.
++// ActiveLinkCount returns the number of active NVLinks on a device.
+ func (f *NodeFabric) ActiveLinkCount(dev int) int {
+ 	if dev < 0 || dev >= f.numDevices {
+ 		return 0

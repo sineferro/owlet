@@ -1,0 +1,13 @@
+#cloud-config
+# Installs owlet with cloud-init on Debian and Ubuntu. Replace http://packages.example with the address of your packages and your
+# GPU file, and change the names of the packages to match.
+runcmd:
+  - set -e # otherwise a failed step is ignored
+  - mkdir -p /etc/owlet /run/packages
+  - curl -fsS -o /etc/owlet/gpus.yaml http://packages.example/gpus.yaml
+  - curl -fsS -o /run/packages/owlet.deb http://packages.example/owlet_amd64.deb
+  - curl -fsS -o /run/packages/owlet-nvml.deb http://packages.example/owlet-nvml_amd64.deb
+  # This starts owlet, and finishes when programs can see the GPUs.
+  - dpkg -i /run/packages/owlet-nvml.deb /run/packages/owlet.deb
+  # Keep this last. Without it, a power cut soon afterwards may lose what was installed here.
+  - sync

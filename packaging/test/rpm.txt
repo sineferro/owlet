@@ -1,0 +1,30 @@
+owlet ARCH Apache-2.0 AND BSD-3-Clause AND MIT
+drwxr-xr-x root/root /etc/owlet
+-rwxr-xr-x root/root /usr/bin/owlet
+drwxr-xr-x root/root /usr/lib/systemd/system/multi-user.target.wants
+l--------- root/root /usr/lib/systemd/system/multi-user.target.wants/owlet.service ../owlet.service
+-rw-r--r-- root/root /usr/lib/systemd/system/owlet-mokka.service
+-rw-r--r-- root/root /usr/lib/systemd/system/owlet.service
+-rw-r--r-- root/root /usr/lib/udev/rules.d/60-owlet.rules
+drwxr-xr-x root/root /usr/share/licenses/owlet
+-rw-r--r-- root/root /usr/share/licenses/owlet/LICENSE
+drwxr-xr-x root/root /usr/share/owlet
+-rw-r--r-- root/root /usr/share/owlet/gpus.example.yaml
+provides owlet
+provides owlet(ARCH)
+postinstall scriptlet
+preuninstall scriptlet
+postuninstall scriptlet
+
+owlet-nvml ARCH Apache-2.0 AND BSD-3-Clause AND MIT
+l--------- root/root /usr/lib64/libnvidia-ml.so.1 libnvidia-ml.so.DRIVER
+-rwxr-xr-x root/root /usr/lib64/libnvidia-ml.so.DRIVER
+drwxr-xr-x root/root /usr/share/licenses/owlet-nvml
+-rw-r--r-- root/root /usr/share/licenses/owlet-nvml/LICENSE
+requires libc.so.6(GLIBC_OLDEST)(64bit)
+conflicts libnvidia-ml.so.1()(64bit)
+provides libnvidia-ml.so.1()(64bit)
+provides owlet-nvml
+provides owlet-nvml(ARCH)
+preinstall scriptlet
+

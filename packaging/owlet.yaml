@@ -1,0 +1,56 @@
+# The nFPM configuration of the package owlet. scripts/build-packages.sh sets the variables.
+name: owlet
+arch: ${ARCH}
+version: ${VERSION}
+section: admin
+maintainer: Nick Cammorato <1749347+cammoraton@users.noreply.github.com>
+description: |
+  Shows the GPUs of a simulated server inside its virtual machine
+  Reads the state of the server from a port of the simulator tyto, and shows
+  its GPUs through a mock of NVML, which is in the package owlet-nvml. Without
+  the port, as on a real server, its units do nothing.
+homepage: https://github.com/sineferro/owlet
+# Includes the licenses of what is linked in. Their texts are in the package.
+license: Apache-2.0 AND BSD-3-Clause AND MIT
+# Otherwise the file modes depend on the umask of whoever builds the package.
+umask: 0o022
+# Otherwise the package contains the name of the computer that built it.
+rpm: {buildhost: localhost}
+contents:
+  - src: ${BUILT}/owlet
+    dst: /usr/bin/owlet
+    expand: true
+  - src: packaging/owlet.service
+    dst: /usr/lib/systemd/system/owlet.service
+  - src: packaging/owlet-mokka.service
+    dst: /usr/lib/systemd/system/owlet-mokka.service
+  # The package enables the unit itself, without a script, because systemd skips it if there is no port.
+  - dst: /usr/lib/systemd/system/multi-user.target.wants
+    type: dir
+  - src: ../owlet.service
+    dst: /usr/lib/systemd/system/multi-user.target.wants/owlet.service
+    type: symlink
+  - src: packaging/60-owlet.rules
+    dst: /usr/lib/udev/rules.d/60-owlet.rules
+  - dst: /etc/owlet
+    type: dir
+  - dst: /usr/share/owlet
+    type: dir
+  - src: internal/mokka/testdata/gpus.yaml
+    dst: /usr/share/owlet/gpus.example.yaml
+  - src: ${BUILT}/owlet.licenses
+    dst: /usr/share/doc/owlet/copyright
+    expand: true
+    packager: deb
+  - dst: /usr/share/licenses/owlet
+    type: dir
+    packager: rpm
+  - src: ${BUILT}/owlet.licenses
+    dst: /usr/share/licenses/owlet/LICENSE
+    expand: true
+    packager: rpm
+    type: license
+scripts:
+  postinstall: packaging/postinstall.sh
+  preremove: packaging/preremove.sh
+  postremove: packaging/postremove.sh

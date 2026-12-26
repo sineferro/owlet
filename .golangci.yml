@@ -1,0 +1,47 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - forbidigo
+    - gocritic
+    - gosec
+    - govet
+    - lll
+    - staticcheck
+  settings:
+    # The program uses the machine's clock to wait for the kernel. What it passes on never depends on the time.
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^time\.(Now|Since|Until|After|AfterFunc|NewTimer|NewTicker|Sleep|Tick)$
+        - pattern: ^rand\..*$
+          pkg: ^math/rand(/v2)?$
+    lll:
+      line-length: 130
+      tab-width: 4
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      # Tests hard-code fake credentials and fail on a lost write anyway.
+      - path: _test\.go
+        linters: [errcheck, forbidigo, gosec]
+      - path: ^internal/command/
+        linters: [forbidigo]
+        text: time\.
+      # It is the purpose of a command-line tool to open the paths that it is given.
+      - linters: [gosec]
+        text: G304|G703
+      # G104 duplicates errcheck, which owns unchecked errors and honours the preset above.
+      - linters: [gosec]
+        text: G104
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+formatters:
+  enable:
+    - gofmt

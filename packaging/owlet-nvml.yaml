@@ -1,0 +1,64 @@
+# The nFPM configuration of the package owlet-nvml. scripts/build-packages.sh sets the variables.
+name: owlet-nvml
+arch: ${ARCH}
+version: ${VERSION}
+section: libs
+maintainer: Nick Cammorato <1749347+cammoraton@users.noreply.github.com>
+description: |
+  Mock of NVIDIA's NVML library, a modified build of Mokka
+  Installs libnvidia-ml.so.1 in the place of NVIDIA's own, for a virtual machine
+  without a GPU or a driver. It shows the GPUs that the package owlet describes.
+  This package is not made or endorsed by NVIDIA.
+homepage: https://github.com/sineferro/owlet
+# Includes the licenses of what is linked in. Their texts are in the package.
+license: Apache-2.0 AND BSD-3-Clause AND MIT
+# Otherwise the package contains the name of the computer that built it.
+rpm: {buildhost: localhost}
+contents:
+  - src: ${BUILT}/${LIBRARY}
+    dst: /usr/lib/${DEB_ARCH}-linux-gnu/${LIBRARY}
+    expand: true
+    packager: deb
+    file_info: {mode: 0644}
+  - src: ${LIBRARY}
+    dst: /usr/lib/${DEB_ARCH}-linux-gnu/libnvidia-ml.so.1
+    expand: true
+    packager: deb
+    type: symlink
+  - src: ${BUILT}/${LIBRARY}
+    dst: /usr/lib64/${LIBRARY}
+    expand: true
+    packager: rpm
+    file_info: {mode: 0755}
+  - src: ${LIBRARY}
+    dst: /usr/lib64/libnvidia-ml.so.1
+    expand: true
+    packager: rpm
+    type: symlink
+  - src: ${BUILT}/libnvidia-ml.licenses
+    dst: /usr/share/doc/owlet-nvml/copyright
+    expand: true
+    packager: deb
+  - dst: /usr/share/licenses/owlet-nvml
+    type: dir
+    packager: rpm
+  - src: ${BUILT}/libnvidia-ml.licenses
+    dst: /usr/share/licenses/owlet-nvml/LICENSE
+    expand: true
+    packager: rpm
+    type: license
+scripts:
+  preinstall: packaging/nvml-preinstall.sh
+# Updates the loader's cache. The rpm needs no trigger, because glibc's own rpm does this.
+deb:
+  triggers:
+    activate_noawait: [ldconfig]
+overrides:
+  deb:
+    depends: ["libc6 (>= ${GLIBC})"]
+    # No conflicts: apt-get install -y would remove a driver to satisfy them. The script refuses instead.
+  rpm:
+    depends: ["libc.so.6(GLIBC_${GLIBC})(64bit)"]
+    # rpm records which libraries each package provides, so this conflicts with any package that has this one. A package never conflicts with itself.
+    provides: ["libnvidia-ml.so.1()(64bit)"]
+    conflicts: ["libnvidia-ml.so.1()(64bit)"]
