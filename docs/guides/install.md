@@ -44,8 +44,9 @@ Move the library from `usr/lib/x86_64-linux-gnu` to a directory that your loader
 
 ## A vendor's programs
 
-**No package contains or needs a vendor's binary.** You bring programs such as `nvidia-smi` yourself, under their own license. The
-packages that contain `nvidia-smi` depend on the driver's library, which conflicts with `owlet-nvml`, so copy only the program.
+**No package contains or needs a vendor's binary.** You bring programs such as `nvidia-smi` yourself, under their own license.
+Read it first: it may allow the program only with the vendor's own hardware. The packages that contain `nvidia-smi` depend on
+the driver's library, which conflicts with `owlet-nvml`, so copy only the program.
 
 ## The units
 

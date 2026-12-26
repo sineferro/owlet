@@ -129,6 +129,7 @@ The names are those of the parts and signals in the platform's `hardware.yaml`. 
 | Key | Value |
 | --- | --- |
 | `q:gpu0.serial` | The serial number, if the platform gives the part one. It stays while the part is removed |
+| `q:gpu0.uuid`, `q:gpu0.part-number` | From tyto v0.11.0: the UUID and the part number, if the platform gives the part them |
 | `q:gpu0.temp0` | A signal. The name after the dot can be anything, and the value is always a number: a temperature, a power in W, or a constant such as the module or the slot |
 | `gpu0.power` | `on`, `off`, `powering-on` or `powering-off`, if the part is powered separately. It is not a number of watts |
 | `gpu0.health` | `ok`, `warning` or `critical` |
@@ -136,11 +137,13 @@ The names are those of the parts and signals in the platform's `hardware.yaml`. 
 | `f:gpu0.absent` | The part is removed: `machine-remove` of the operator's API takes it off the bus |
 | `f:gpu0.dark`, `.misseat`, `.fallback` | The part is dead after a flash, badly seated, or running its other firmware |
 
-**tyto cannot send these yet:**
+To show the UUID and the part number, name their keys in your GPU file as `uuid` and `partNumber`. The example leaves them out.
 
-- The UUID, the PCI address, the part number and the fabric GUID, because a signal is a number and these are texts. When tyto has
-  keys for them, name the keys in your GPU file as `uuid`, `pciAddress`, `partNumber` and `fabricGUID`. The example leaves them
-  out.
+**These do not get through yet:**
+
+- The PCI address. From v0.11.0 tyto sends the one that the platform's PCI layout has for the part, but beside the keys, in a
+  member `facts` that owlet ignores.
+- The fabric GUID. tyto can send a GUID of a part, `q:gpu0.guid`, but nobody has checked that it is the one that NVML means.
 - A memory error. Health "critical" is the only sign of one.
 
 ## Mokka's library

@@ -11,9 +11,9 @@ programs in the guest cannot see them by themselves. Owlet brings that state int
 **Use it** to test software that runs on GPU servers and reads their state, such as a monitoring agent, when you have no such
 server.
 
-**It is young.** Owlet needs tyto v0.6.0 or newer, with the setting `state-port` turned on: that gives the guest
-[the port](docs/data-path.md#the-port) that owlet reads. tyto [cannot send](docs/guides/gpus.md#what-tyto-sends-of-a-gpu) some
-facts about a GPU yet, including its UUID and PCI address.
+**It is young.** Owlet needs tyto v0.6.0 or newer, with the setting `state-port` turned on: that gives the guest [the
+port](docs/data-path.md#the-port) that owlet reads. [Not everything about a GPU](docs/guides/gpus.md#what-tyto-sends-of-a-gpu)
+gets through yet: its UUID and part number need tyto v0.11.0, and owlet does not read its PCI address.
 
 **There are two packages.** `owlet` does nothing on a real server, because the port is not there. `owlet-nvml` installs a library
 in the place of NVIDIA's `libnvidia-ml.so.1`, so it is only for machines without NVIDIA's driver, and refuses to install beside
