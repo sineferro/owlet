@@ -5,7 +5,7 @@ go 1.27.0
 toolchain go1.27.4
 
 require (
-	github.com/NVIDIA/go-nvml v0.13.5-0
+	github.com/NVIDIA/go-nvml v0.13.5-1
 	github.com/NVIDIA/k8s-test-infra v0.10.1-0.20261220111001-b48f03a8ca18
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/spf13/cobra v1.10.2
