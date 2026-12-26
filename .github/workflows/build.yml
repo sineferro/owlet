@@ -1,0 +1,32 @@
+name: build
+# Builds and checks the programs of a release, and checks the file modes in the packages. Runs on every push to main, by hand, and
+# on every pull request through full.yml. It keeps nothing: release.yml builds its own from source.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  # Each commit on main gets a group of its own, because a release needs all of its runs.
+  group: build-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # A cache key is saved only once, by the first job to finish, so each workflow has its own key. With a shared key, a job
+          # might find only what another job compiled.
+          cache-dependency-path: |
+            go.sum
+            .github/workflows/build.yml
+      - run: make build cross
+      - name: the programs of a release, with only allowlisted modules and the right version
+        run: make dist
+      - run: make test-modes

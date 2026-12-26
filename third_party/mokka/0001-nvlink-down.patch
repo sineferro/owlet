@@ -1,0 +1,230 @@
+Subject: Let an override take a device's NVLinks down
+
+`nvlink_down` in overrides.yaml lists the links that are down, so that a running program sees a cable being pulled and plugged in
+again. Without it, the program sees the links as they were in config.yaml when it loaded the library.
+
+Origin: made for owlet, against github.com/NVIDIA/k8s-test-infra at b48f03a8ca189bd7aa6931b9206204f88d94a73c
+License: Apache-2.0, as the files that it changes, Copyright (c) 2025-2026 NVIDIA CORPORATION
+---
+--- a/pkg/gpu/mocknvml/engine/config_types.go
++++ b/pkg/gpu/mocknvml/engine/config_types.go
+@@ -10,6 +10,8 @@
+ // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
++//
++// Changed by the owlet project: links that go down at run time.
+ 
+ package engine
+ 
+@@ -261,6 +263,10 @@
+ 	// baseline. See NVLinkErrorInjectionConfig.
+ 	NVLinkError *NVLinkErrorInjectionConfig `json:"nvlink_error,omitempty"`
+ 
++	// NVLinkDown lists the links of this device that are down, whatever the
++	// nvlink block says, so that a link can go down and up at run time.
++	NVLinkDown []int `json:"nvlink_down,omitempty"`
++
+ 	// NVLinkBwMode records the NVLink Reduced Bandwidth Mode a runtime setter
+ 	// applied. It is per device because that is what the device-level NVML
+ 	// pair takes; the node-wide pair writes the same field into the `all:`
+--- a/pkg/gpu/mocknvml/engine/device.go
++++ b/pkg/gpu/mocknvml/engine/device.go
+@@ -10,6 +10,8 @@
+ // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
++//
++// Changed by the owlet project: links that go down at run time.
+ 
+ package engine
+ 
+@@ -321,6 +323,7 @@
+ 		return
+ 	}
+ 	d.effective.Store(merged)
++	d.fabric.setDown(d.index, merged.NVLinkDown)
+ 	d.reconcileFailure(merged.Failure)
+ 	d.reconcileDynamicMetrics(merged.DynamicMetrics)
+ 	d.reconcileMIG(merged.MIG)
+@@ -1875,6 +1878,7 @@
+ // per-device NVLink range of the configured driver. Negative or out-of-range
+ // indices map to ERROR_INVALID_ARGUMENT, matching real NVML.
+ func (d *ConfigurableDevice) nvlinkLinkInRange(link int) bool {
++	d.refresh()
+ 	return link >= 0 && link < d.fabric.LinkBound()
+ }
+ 
+@@ -2019,6 +2023,8 @@
+ 		debugLog("[NVML] nvmlDeviceGetP2PStatus(%d,%d,cap=%d) -> %d (profile)\n", d.index, o.index, capIdx, status)
+ 		return status, nvml.SUCCESS
+ 	}
++	d.refresh()
++	o.refresh()
+ 	status := d.deriveP2PStatus(o.index)
+ 	debugLog("[NVML] nvmlDeviceGetP2PStatus(%d,%d,cap=%d) -> %d\n", d.index, o.index, capIdx, status)
+ 	return status, nvml.SUCCESS
+--- /dev/null
++++ b/pkg/gpu/mocknvml/engine/nvlink_down_test.go
+@@ -0,0 +1,24 @@
++// Added by the owlet project. License: Apache-2.0
++
++package engine
++
++import (
++	"testing"
++
++	"github.com/stretchr/testify/require"
++)
++
++func TestNVLinkDownCount(t *testing.T) {
++	links := switchLinks(2, "0000:0F:00.0")
++	f := BuildNodeFabric(&Config{NumDevices: 2, YAMLConfig: &YAMLConfig{
++		Devices: []DeviceOverride{devWithBDF(0, "0000:0A:00.0"), devWithBDF(1, "0000:0B:00.0")},
++		NVLink: &NVLinkConfig{
++			LinksPerGPU: 2,
++			Switches:    []NVSwitchConfig{{BDF: "0000:0F:00.0"}},
++			DeviceLinks: []DeviceLinksConfig{{Index: 0, Links: links}, {Index: 1, Links: links}},
++		},
++	}})
++	f.setDown(0, []int{1})
++	require.Equal(t, 1, f.NVLinkCount(0, 1))
++	require.Equal(t, 0, f.NVLinkCount(0, 0), "a device has no link to itself")
++}
+--- a/pkg/gpu/mocknvml/engine/nvlink_fields.go
++++ b/pkg/gpu/mocknvml/engine/nvlink_fields.go
+@@ -10,6 +10,8 @@
+ // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
++//
++// Changed by the owlet project: links that go down at run time.
+ 
+ package engine
+ 
+@@ -142,6 +144,7 @@
+ 	if isLegacyNVLinkField(fieldID) && d.nvlinkTelemetryIsFieldsOnly() {
+ 		return FieldValueUnsupported, 0, nvml.ERROR_NOT_SUPPORTED
+ 	}
++	d.refresh()
+ 	link := int(scopeID)
+ 
+ 	if l, ok := speedFieldLink(fieldID); ok {
+--- a/pkg/gpu/mocknvml/engine/topology.go
++++ b/pkg/gpu/mocknvml/engine/topology.go
+@@ -10,6 +10,8 @@
+ // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
++//
++// Changed by the owlet project: links that go down at run time.
+ 
+ package engine
+ 
+@@ -19,6 +21,7 @@
+ 	"slices"
+ 	"strconv"
+ 	"strings"
++	"sync/atomic"
+ 	"time"
+ 
+ 	"github.com/NVIDIA/go-nvml/pkg/nvml"
+@@ -37,6 +40,7 @@
+ 	numDevices int
+ 
+ 	links     [][]ResolvedLink          // [deviceIndex] -> resolved links
++	down      [MaxDevices]atomic.Uint64 // [deviceIndex] -> bitmask of the links an override holds down
+ 	nvCount   [][]int                   // [i][j] NVLink count between GPU i and j
+ 	pcieLevel [][]nvml.GpuTopologyLevel // [i][j] pairwise PCIe topology level
+ 	numaOf    []int                     // [deviceIndex] -> NUMA node
+@@ -874,12 +878,41 @@
+ 	return f.linkBound
+ }
+ 
++// setDown replaces the set of a device's links that an override holds down.
++func (f *NodeFabric) setDown(dev int, links []int) {
++	if f == nil || dev < 0 || dev >= f.numDevices {
++		return
++	}
++	var mask uint64
++	for _, l := range links {
++		if l >= 0 && l < nvLinkMaxLinks {
++			mask |= 1 << l
++		}
++	}
++	f.down[dev].Store(mask)
++}
++
++// linksOf returns a device's links with those held down shown as inactive.
++func (f *NodeFabric) linksOf(dev int) []ResolvedLink {
++	mask := f.down[dev].Load()
++	if mask == 0 {
++		return f.links[dev]
++	}
++	links := slices.Clone(f.links[dev])
++	for i := range links {
++		if mask>>links[i].Link&1 == 1 {
++			links[i].Active, links[i].Caps = false, 0
++		}
++	}
++	return links
++}
++
+ // Link returns the resolved link for (dev, link) and whether it exists.
+ func (f *NodeFabric) Link(dev, link int) (ResolvedLink, bool) {
+ 	if dev < 0 || dev >= f.numDevices {
+ 		return ResolvedLink{}, false
+ 	}
+-	for _, l := range f.links[dev] {
++	for _, l := range f.linksOf(dev) {
+ 		if l.Link == link {
+ 			return l, true
+ 		}
+@@ -910,7 +943,19 @@
+ 	if a < 0 || a >= f.numDevices || b < 0 || b >= f.numDevices {
+ 		return 0
+ 	}
+-	return f.nvCount[a][b]
++	if a == b || f.down[a].Load()|f.down[b].Load() == 0 {
++		return f.nvCount[a][b]
++	}
++	n := 0
++	for _, l := range f.linksOf(a) {
++		if l.Active && l.RemoteKind == RemoteGPU && l.RemotePeer == b {
++			n++
++		}
++	}
++	if f.NVSwitchConnectedLinkCount(b) > 0 {
++		n += f.NVSwitchConnectedLinkCount(a)
++	}
++	return n
+ }
+ 
+ // TopoLevel returns the pairwise PCIe topology level between a and b.
+@@ -945,7 +990,7 @@
+ 		return 0
+ 	}
+ 	n := 0
+-	for _, l := range f.links[dev] {
++	for _, l := range f.linksOf(dev) {
+ 		if l.Active {
+ 			n++
+ 		}
+@@ -964,7 +1009,7 @@
+ 		return 0
+ 	}
+ 	n := 0
+-	for _, l := range f.links[dev] {
++	for _, l := range f.linksOf(dev) {
+ 		if l.Active && l.RemoteKind == RemoteSwitch {
+ 			n++
+ 		}
+@@ -990,7 +1035,7 @@
+ 		return 0, false
+ 	}
+ 	best := -1
+-	for _, l := range f.links[dev] {
++	for _, l := range f.linksOf(dev) {
+ 		if l.Active && (best < 0 || l.Link < best) {
+ 			best = l.Link
+ 		}

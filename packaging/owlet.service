@@ -1,0 +1,45 @@
+[Unit]
+Description=State of the simulated machine
+Documentation=https://github.com/sineferro/owlet
+# So that owlet-mokka also starts when the port's udev rule starts this unit after the boot.
+Wants=owlet-mokka.service
+# With the default dependencies, the boot would wait for a simulator that says nothing. So the unit declares most of them itself,
+# and only what is ordered after it waits.
+DefaultDependencies=no
+Requires=sysinit.target
+After=sysinit.target basic.target
+Conflicts=shutdown.target
+Before=shutdown.target
+# Restart forever, because the simulator may be repaired later.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+# Without the port, systemd skips the unit, which counts neither as a failure nor as a reason to restart. The unit waits for the
+# port itself, because the udev rule may fire too late: the kernel sometimes finds the port only when the programs that are
+# ordered after this unit are already starting.
+ExecCondition=/usr/bin/owlet wait
+ExecStart=/usr/bin/owlet follow
+TimeoutStartSec=30s
+Restart=on-failure
+RestartSec=10s
+RuntimeDirectory=owlet
+RuntimeDirectoryPreserve=yes
+
+# Root, because root owns the port, but without capabilities. It may only read character devices, which excludes disks.
+CapabilityBoundingSet=
+DeviceAllow=char-* r
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

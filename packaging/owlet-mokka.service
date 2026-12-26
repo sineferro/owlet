@@ -1,0 +1,34 @@
+[Unit]
+Description=GPUs of the simulated machine, by Mokka
+Documentation=https://github.com/sineferro/owlet
+After=owlet.service
+ConditionPathExists=/etc/owlet/gpus.yaml
+ConditionPathExists=/run/owlet/state.json
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/owlet mokka --gpus /etc/owlet/gpus.yaml
+TimeoutStartSec=30s
+Restart=on-failure
+RestartSec=10s
+RuntimeDirectory=owlet/mokka
+RuntimeDirectoryPreserve=yes
+
+# Root, because root owns the directory, but without capabilities.
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

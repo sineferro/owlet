@@ -1,0 +1,28 @@
+Subject: Show no devices without a config
+
+If config.yaml is missing or invalid, the library showed eight made-up devices, and reported the problem only on stderr. A program
+would take them for the devices of the machine.
+
+Origin: made for owlet, against github.com/NVIDIA/k8s-test-infra at b48f03a8ca189bd7aa6931b9206204f88d94a73c, after 0002
+License: Apache-2.0, as the files that it changes, Copyright (c) 2025-2026 NVIDIA CORPORATION
+---
+--- a/pkg/gpu/mocknvml/engine/config.go
++++ b/pkg/gpu/mocknvml/engine/config.go
+@@ -10,6 +10,8 @@
+ // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
++//
++// Changed by the owlet project: no devices without a config that can be used.
+ 
+ // Package engine is the pure-Go mock NVML runtime driving the mocknvml bridge.
+ package engine
+@@ -68,7 +70,7 @@
+ // DefaultConfig returns the default configuration
+ func DefaultConfig() *Config {
+ 	return &Config{
+-		NumDevices:    8,            // Default to DGX A100 behavior
++		NumDevices:    0,            // No config, no devices
+ 		DriverVersion: "550.163.01", // Must match nvidia-smi version
+ 	}
+ }

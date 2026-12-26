@@ -1,0 +1,9 @@
+# A program that uses GPUs, as in docs/guides/install.md.
+[Unit]
+After=owlet-mokka.service
+
+[Service]
+Type=oneshot
+Environment=OWLET_TEST_NVML_READER=1 OWLET_MOKKA_LIBRARY=libnvidia-ml.so.1
+ExecStart=/work/nvml-reader
+StandardOutput=truncate:/run/seen

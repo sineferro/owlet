@@ -1,0 +1,160 @@
+Subject: Let no program write the overrides
+
+NVML's setters, a GPU reset and changes to the MIG layout wrote to overrides.yaml if root ran the program. That file holds the
+state of the simulated machine: a reset removed a GPU's temperature, power, place and failure, and brought its links up. The
+library now refuses these calls, as it already did for a program without the necessary rights.
+
+Origin: made for owlet, against github.com/NVIDIA/k8s-test-infra at b48f03a8ca189bd7aa6931b9206204f88d94a73c, after 0004
+License: Apache-2.0, as the files that it changes, Copyright (c) 2025-2026 NVIDIA CORPORATION
+---
+--- a/pkg/gpu/mocknvml/bridge/gpu_reset.go
++++ b/pkg/gpu/mocknvml/bridge/gpu_reset.go
+@@ -10,6 +10,8 @@
+ // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
++//
++// Changed by the owlet project: a program does not write the overrides.
+ 
+ // The GPU reset behind `nvidia-smi --gpu-reset` / `-r`. nvidia-smi drives the
+ // reset through the internal export table (see MOCK_SLOT_GPU_RESET in
+@@ -27,27 +29,10 @@
+ 
+ 	"github.com/NVIDIA/go-nvml/pkg/nvml"
+ 
+-	"github.com/NVIDIA/k8s-test-infra/pkg/gpu/mockctl"
+ 	"github.com/NVIDIA/k8s-test-infra/pkg/gpu/mocknvml/engine"
+ )
+ 
+-// mockInternalResetGPU returns the device nvidia-smi is resetting to its healthy
+-// baseline by dropping the overrides injected onto it, and reports 1 when the
+-// device is now clean.
+-//
+-// Clearing the overrides is the reset a mock can honour. A real reset clears the
+-// GPU's transient hardware and software error state — the double-bit ECC error
+-// or hung channel that made an operator reach for it in the first place — and on
+-// the mock that state is exactly what `nvml-mock-ctl` injected. So this performs
+-// the same mutation `nvml-mock-ctl reset --gpu <n>` performs, through the same
+-// function, rather than a second implementation of it. The one addition is an
+-// ECC mode `nvidia-smi -e` left pending, which a real reset applies rather than
+-// clears.
+-//
+-// Scope follows nvidia-smi rather than being decided here. It calls this once per
+-// GPU being reset, so `-i 1` clears one device and a bare `--gpu-reset` walks
+-// every device in turn, which is what nvidia-smi documents for a reset with no
+-// -i switch.
++// mockInternalResetGPU refuses the reset, and reports 0: the device is not clean.
+ //
+ //export mockInternalResetGPU
+ func mockInternalResetGPU(handle unsafe.Pointer) C.int {
+@@ -62,14 +47,7 @@
+ 		debugLog("[RESET] device %p reports no index (ret=%d)\n", handle, ret)
+ 		return 0
+ 	}
+-	// Overrides are keyed by physical index, not the container-visible ordinal.
+-	physicalIndex := dev.PhysicalIndex()
+-	// engine.ConfigOverridePath resolves the same file the engine reads, so the
+-	// reader and this writer can never disagree on which one is authoritative.
+-	if err := mockctl.ResetDevice(engine.ConfigOverridePath(), physicalIndex); err != nil {
+-		debugLog("[RESET] GPU %d (physical %d): %v\n", visibleIndex, physicalIndex, err)
+-		return 0
+-	}
+-	debugLog("[RESET] GPU %d (physical %d) returned to its healthy baseline\n", visibleIndex, physicalIndex)
+-	return 1
++	// What a reset would clear is so of the simulated machine, and owlet's to say.
++	debugLog("[RESET] GPU %d: refused, as the overrides are owlet's\n", visibleIndex)
++	return 0
+ }
+--- a/pkg/gpu/mocknvml/bridge/mig_persist.go
++++ b/pkg/gpu/mocknvml/bridge/mig_persist.go
+@@ -10,6 +10,8 @@
+ // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ // See the License for the specific language governing permissions and
+ // limitations under the License.
++//
++// Changed by the owlet project: a program does not write the overrides.
+ 
+ // The MIG mutations, paired with the record that makes them outlive the
+ // process performing them.
+@@ -240,6 +242,9 @@
+ 	return engine.ConfigOverridePath(), dev.PhysicalIndex()
+ }
+ 
++// writesOverrides is false, as the overrides are owlet's to write.
++const writesOverrides = false
++
+ // migWritable reports whether this process can record a MIG mutation.
+ //
+ // It is checked before the engine mutates rather than after, because the
+@@ -249,7 +254,7 @@
+ // root and nvidia-smi reports insufficient permissions, so NO_PERMISSION is
+ // the faithful answer.
+ func migWritable(path string) bool {
+-	if path == "" {
++	if !writesOverrides || path == "" {
+ 		return false
+ 	}
+ 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+--- a/pkg/gpu/mocknvml/bridge/override_writer.go
++++ b/pkg/gpu/mocknvml/bridge/override_writer.go
+@@ -1,5 +1,7 @@
+ // Copyright 2026 NVIDIA CORPORATION
+ // SPDX-License-Identifier: Apache-2.0
++//
++// Changed by the owlet project: a program does not write the overrides.
+ 
+ // Wiring the engine's setter writes to the override document, so a cap or a
+ // profile request set in one process is visible to every other one — which is
+@@ -18,9 +20,9 @@
+ 	"github.com/NVIDIA/k8s-test-infra/pkg/gpu/mocknvml/engine"
+ )
+ 
+-func init() {
+-	engine.SetOverrideWriter(overrideWriter{})
+-}
++// It is not installed, so the setters answer NO_PERMISSION: the overrides are
++// the state of the simulated machine, and owlet's to write.
++var _ engine.OverrideWriter = overrideWriter{}
+ 
+ type overrideWriter struct{}
+ 
+--- a/pkg/gpu/mocknvml/bridge/read_only_test.go
++++ b/pkg/gpu/mocknvml/bridge/read_only_test.go
+@@ -0,0 +1,37 @@
++// Added by the owlet project. License: Apache-2.0
++
++package main
++
++import (
++	"os"
++	"path/filepath"
++	"testing"
++
++	"github.com/NVIDIA/go-nvml/pkg/nvml"
++	"github.com/stretchr/testify/require"
++
++	"github.com/NVIDIA/k8s-test-infra/pkg/gpu/mocknvml/engine"
++)
++
++func TestOverridesAreReadOnly(t *testing.T) {
++	const config = "version: \"1.0\"\nsystem: {driver_version: \"580.65.06\"}\ndevices: [{index: 0}]\n"
++	const overrides = "version: 1\ndevices: {\"0\": {name: GPU-zero}}\n"
++	dir := t.TempDir()
++	path := filepath.Join(dir, "overrides.yaml")
++	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(config), 0o600))
++	require.NoError(t, os.WriteFile(path, []byte(overrides), 0o600))
++	t.Setenv("MOCK_NVML_CONFIG", filepath.Join(dir, "config.yaml"))
++	engine.ClearConfigCache()
++	engine.ResetForTesting()
++	t.Cleanup(engine.ResetForTesting)
++	e := engine.GetEngine()
++	require.Equal(t, nvml.SUCCESS, e.Init())
++	h, ret := e.DeviceGetHandleByIndex(0)
++	require.Equal(t, nvml.SUCCESS, ret)
++	require.Zero(t, int(mockInternalResetGPU(h)), "a reset")
++	require.Equal(t, nvml.ERROR_NO_PERMISSION, e.LookupConfigurableDevice(h).SetPersistenceMode(nvml.FEATURE_ENABLED))
++	require.False(t, migWritable(path), "a change of the MIG layout")
++	after, err := os.ReadFile(path)
++	require.NoError(t, err)
++	require.Equal(t, overrides, string(after))
++}

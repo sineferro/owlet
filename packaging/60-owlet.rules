@@ -1,0 +1,2 @@
+# The port through which tyto tells a guest the state of its machine.
+SUBSYSTEM=="virtio-ports", ATTR{name}=="tyto.state", TAG+="systemd", ENV{SYSTEMD_WANTS}+="owlet.service"

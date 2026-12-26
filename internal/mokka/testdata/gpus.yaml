@@ -1,0 +1,53 @@
+# This example describes an invented tray with two GPUs, each with two NVLinks. The keys are in tyto's form: they use the names of
+# the parts and signals in the platform's hardware.yaml, q: marks a signal or a serial number, and f: marks a fault.
+apiVersion: owlet/v0
+kind: GPUs
+
+# The names of the GPUs in the keys, in NVML's order. {gpu} in a key stands for the name.
+gpus: [gpu0, gpu1]
+
+keys:
+  serialNumber: "q:{gpu}.serial"
+  module: "q:{gpu}.module"          # a signal with a constant value
+  slot: "q:tray.slot"               # the same for all GPUs
+  trayIndex: "q:tray.index"
+  chassisSerialNumber: "q:tray.serial"
+  temperature: "q:{gpu}.temp0"      # degrees C
+  power: "q:{gpu}.power0"           # W
+  powerState: "{gpu}.power"
+  health: "{gpu}.health"
+
+# What a GPU shows while the state has the key of a fault: lost or memory-error.
+faults:
+  "f:{gpu}.absent": lost            # removed from the machine
+  "f:{gpu}.dark": lost              # dead after a flash
+
+# The NVLinks of each GPU, starting with link 0: the key of its current number of lanes, and the device at the other end, in
+# Mokka's words. Each link is a part of its own in hardware.yaml.
+links:
+  - {widthKey: "{gpu}-nvlink0.link-width", remoteDeviceType: switch, remotePCIAddress: "0000:c1:00.0"}
+  - {widthKey: "{gpu}-nvlink1.link-width", remoteDeviceType: switch, remotePCIAddress: "0000:c2:00.0"}
+
+# What the GPUs are, in Mokka's own format. Owlet derives the throttle flags from the limits here. If you leave something out,
+# Mokka may make it up, such as the PCI device of another product, or traffic on the links. These values are from Mokka's own
+# GB200.
+mokka:
+  version: "1.0"
+  system: {driver_version: "580.65.06", nvml_version: "13.580.65", cuda_version: "13.0", cuda_version_major: 13, cuda_version_minor: 0}
+  device_defaults:
+    name: Example GPU
+    brand: nvidia
+    architecture: blackwell
+    compute_capability: {major: 10, minor: 0}
+    pci: {device_id: 0x294110de, subsystem_id: 0x204610de}
+    bar1_memory: {total_bytes: 549755813888, free_bytes: 549755813888}
+    memory: {total_bytes: 199715979264, free_bytes: 199715979264}
+    thermal: {max_operating_c: 85, slowdown_threshold_c: 90, shutdown_threshold_c: 95}
+    power: {default_limit_mw: 1000000, enforced_limit_mw: 1000000}
+    platform: {peer_type: switch_connected}
+    ecc: {mode_current: enabled, mode_pending: enabled}
+  nvlink:
+    version: 5
+    bandwidth_per_link_mbps: 53125
+    defaults: {duty_cycle: 1e-30}   # no traffic: Mokka treats 0 as 5% of the rate
+    switches: [{bdf: "0000:c1:00.0"}, {bdf: "0000:c2:00.0"}]
