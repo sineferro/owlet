@@ -26,8 +26,8 @@ keys that changed, with their new values, or `null` for a key that is gone:
 
 - **It starts at the first whole state** after it opens the port. tyto sends one at every opening. Anything before that may be
   left over from an earlier reader, so owlet skips it. A later whole state replaces everything.
-- **It exits with code 10 if the format is not 1.** It ignores fields that it does not know, such as tyto's `facts` and
-  `unreadable`, but keeps keys that it does not know and writes them to the state file.
+- **It exits with code 10 if the format is not 1.** It ignores fields that it does not know, such as tyto's
+  `unreadable`, but keeps keys that it does not know and writes them to the state file. The keys of `facts` go there too.
 - **It reports a line that it cannot read** on stderr, then opens the port again to get a new whole state. The state file does not
   change until that arrives. A line is unreadable if it is not JSON, has no format, has a value that is neither a string nor
   `null`, or is longer than 16 MiB. There are two exceptions: owlet silently skips lines that are not JSON before the first whole
