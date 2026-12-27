@@ -13,7 +13,7 @@ server.
 
 **It is young.** Owlet needs tyto v0.6.0 or newer, with the setting `state-port` turned on: that gives the guest [the
 port](docs/data-path.md#the-port) that owlet reads. [Not everything about a GPU](docs/guides/gpus.md#what-tyto-sends-of-a-gpu)
-gets through yet: its UUID and part number need tyto v0.11.0, and owlet does not read its PCI address.
+gets through yet, and its UUID, part number and PCI address need tyto v0.11.0.
 
 **There are two packages.** `owlet` does nothing by itself on a real server, because the port is not there. `owlet-nvml` installs
 a library in the place of NVIDIA's `libnvidia-ml.so.1`, so it is only for machines without NVIDIA's driver, and refuses to install
