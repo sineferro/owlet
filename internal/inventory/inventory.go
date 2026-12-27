@@ -22,7 +22,9 @@ type tool struct {
 	file, name string
 	args       []string
 	most       int64
-	gaps       bool // it ends with 1 when it leaves something out, and the rest is of use
+	gaps       bool   // it ends with 1 when it leaves something out, and the rest is of use
+	heed       bool   // what it writes on stderr means that it left something out
+	sign       string // how a line of every listing starts
 }
 
 // maxOutput and maxDevices are also the most that roost reads of such a file.
@@ -33,10 +35,11 @@ const (
 
 // tools have the commands and the names of files that roost's guide gives.
 var tools = []tool{
-	{"dmidecode", "dmidecode", nil, maxOutput, false},
-	{"lspci-vvv", "lspci", []string{"-D", "-nn", "-vvv"}, maxOutput, false},
-	{"lshw.json", "lshw", []string{"-json"}, maxOutput, false},
-	{"sys-devices", "find", []string{"/sys/devices"}, maxDevices, true},
+	// dmidecode ends with 0 even if a table is broken. lspci also warns on servers that lack nothing.
+	{file: "dmidecode", name: "dmidecode", most: maxOutput, heed: true, sign: "Handle "},
+	{file: "lspci-vvv", name: "lspci", args: []string{"-D", "-nn", "-vvv"}, most: maxOutput},
+	{file: "lshw.json", name: "lshw", args: []string{"-json"}, most: maxOutput, heed: true},
+	{file: "sys-devices", name: "find", args: []string{"/sys/devices"}, most: maxDevices, gaps: true},
 }
 
 // missing is the file that says what is not there. roost ignores it.
@@ -45,6 +48,7 @@ const missing = "missing.txt"
 // How a run can end without all that it was to save.
 var (
 	ErrTaken   = errors.New("it is not empty, and is left as it is")
+	ErrBusy    = errors.New("another inventory is being taken there")
 	ErrSome    = errors.New("incomplete")
 	ErrNothing = errors.New("nothing could be listed, so there is no result")
 )
@@ -64,19 +68,23 @@ func Take(ctx context.Context, s Settings) (err error) {
 	if err != nil {
 		return err
 	}
-	if _, err := s.has(dir); err != nil {
-		return err
-	}
-	if s.Rotate {
-		if _, err := s.has(dir + ".previous"); err != nil {
-			return err
-		}
-	}
-	work, lock, err := begin(dir)
+	lock, err := locked(filepath.Dir(dir))
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
+	if _, _, err := s.has(dir); err != nil {
+		return err
+	}
+	if s.Rotate {
+		if _, _, err := s.has(dir + ".previous"); err != nil {
+			return err
+		}
+	}
+	work, err := begin(dir)
+	if err != nil {
+		return err
+	}
 	defer func() { err = errors.Join(err, os.RemoveAll(work)) }()
 
 	var amiss []string
@@ -122,54 +130,55 @@ func Take(ctx context.Context, s Settings) (err error) {
 	return nil
 }
 
-// has says whether a directory has a result in it. ErrTaken is one that has something else, or any result without Rotate.
-func (s Settings) has(dir string) (bool, error) {
-	all, err := os.ReadDir(dir)
+// has says whether a directory has a result in it, and whether that is a whole one. ErrTaken is one that has something else, or
+// any result without Rotate.
+func (s Settings) has(dir string) (there, whole bool, err error) {
+	info, err := os.Lstat(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+		return false, false, nil
 	} else if err != nil {
-		return false, err
+		return false, false, err
 	}
+	if !info.IsDir() {
+		return false, false, &fs.PathError{Op: "use", Path: dir, Err: errors.New("it is a link or a file, and not a directory")}
+	}
+	all, err := os.ReadDir(dir)
+	if err != nil {
+		return false, false, err
+	}
+	whole = len(all) > 0
 	for _, e := range all {
 		known := e.Name() == missing || slices.ContainsFunc(tools, func(t tool) bool { return t.file == e.Name() })
-		if !s.Rotate || !known {
-			return false, fmt.Errorf("%s: %w", dir, ErrTaken)
+		if !s.Rotate || !known || !e.Type().IsRegular() {
+			return false, false, fmt.Errorf("%s: %w", dir, ErrTaken)
 		}
+		whole = whole && e.Name() != missing
 	}
-	return len(all) > 0, nil
+	return len(all) > 0, whole, nil
 }
 
-// begin makes the directory in which a run works, beside the result, and removes those of runs that were killed. A run at work
-// has a lock on its own.
-func begin(dir string) (work string, lock *os.File, err error) {
+// begin makes the directory in which a run works, beside the result, and removes those of runs that were killed.
+func begin(dir string) (work string, err error) {
 	parent, prefix := filepath.Dir(dir), "."+filepath.Base(dir)+".unfinished-"
 	all, err := os.ReadDir(parent)
 	if err != nil {
-		return "", nil, err
+		return "", err
 	}
 	for _, e := range all {
 		if info, err := e.Info(); err == nil && e.IsDir() && strings.HasPrefix(e.Name(), prefix) && own(info) {
-			left := filepath.Join(parent, e.Name())
-			if f, err := locked(left); err == nil {
-				err = os.RemoveAll(left)
-				f.Close()
-				if err != nil {
-					return "", nil, err
-				}
+			if err := os.RemoveAll(filepath.Join(parent, e.Name())); err != nil {
+				return "", err
 			}
 		}
 	}
 	if work, err = os.MkdirTemp(parent, prefix); err != nil {
-		return "", nil, err
+		return "", err
 	}
 	// The umask can only have taken rights away from the owner.
-	if err = os.Chmod(work, 0o700); err == nil { //nolint:gosec // a directory needs the x
-		lock, err = locked(work)
+	if err := os.Chmod(work, 0o700); err != nil { //nolint:gosec // a directory needs the x
+		return "", errors.Join(err, os.RemoveAll(work))
 	}
-	if err != nil {
-		return "", nil, errors.Join(err, os.RemoveAll(work))
-	}
-	return work, lock, nil
+	return work, nil
 }
 
 // own says whether a file belongs to the user that the program runs as.
@@ -178,17 +187,22 @@ func own(info fs.FileInfo) bool {
 	return ok && int(stat.Uid) == os.Geteuid()
 }
 
-// locked opens a directory that no other process has locked, and locks it until it is closed.
-func locked(dir string) (*os.File, error) {
-	f, err := os.Open(dir)
+// locked locks the directory that results are in, until it is closed. One lock for a whole run keeps another from removing what
+// this one works on, and from moving a result at the same moment. It leaves no file behind.
+func locked(parent string) (*os.File, error) {
+	f, err := os.Open(parent)
 	if err != nil {
 		return nil, err
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		f.Close()
-		return nil, err
+	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	if err == nil {
+		return f, nil
 	}
-	return f, nil
+	f.Close()
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		return nil, fmt.Errorf("%s: %w", parent, ErrBusy)
+	}
+	return nil, os.NewSyscallError("flock", err)
 }
 
 // create makes a file that only its owner can read, whatever the umask.
@@ -213,26 +227,33 @@ func finish(f *os.File, err error) error {
 	return errors.Join(err, f.Close())
 }
 
-// publish gives the work the name of the result, and with Rotate an earlier one the name of the previous.
+// publish gives the work the name of the result, and with Rotate an earlier one the name of the previous. An earlier one that is
+// not whole does not replace a previous one that is: it is removed instead.
 func (s Settings) publish(work, dir string) error {
-	there, err := s.has(dir)
+	there, whole, err := s.has(dir)
 	if err != nil {
 		return err
 	}
-	if there {
-		previous, old := dir+".previous", work+"-old"
-		if err := os.Rename(previous, old); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		if err := os.Rename(dir, previous); err != nil {
-			return err
-		}
-		if err := place(work, dir); err != nil {
-			return err
-		}
-		return os.RemoveAll(old)
+	if !there {
+		return place(work, dir)
 	}
-	return place(work, dir)
+	previous, old := dir+".previous", work+"-old"
+	_, keep, err := s.has(previous)
+	if err != nil {
+		return err
+	}
+	if keep && !whole {
+		err = os.Rename(dir, old)
+	} else if err = os.Rename(previous, old); err == nil || errors.Is(err, fs.ErrNotExist) {
+		err = os.Rename(dir, previous)
+	}
+	if err != nil {
+		return err
+	}
+	if err := place(work, dir); err != nil {
+		return err
+	}
+	return os.RemoveAll(old)
 }
 
 // place is a rename. os.Rename refuses any directory that is there, and the kernel only one with something in it.

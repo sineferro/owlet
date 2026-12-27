@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -21,9 +22,9 @@ func TestInventoryExitCodes(t *testing.T) {
 	const serial = "QB7Y2231904"
 	bin, broken, out := t.TempDir(), t.TempDir(), t.TempDir()
 	for _, tool := range []string{"dmidecode", "lspci", "lshw", "find"} {
-		os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\necho "+serial+"\necho "+serial+" >&2\n"), 0o700)
+		os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\necho Handle "+serial+"\n"), 0o700)
 		if tool != "lshw" {
-			os.WriteFile(filepath.Join(broken, tool), []byte("#!/bin/sh\necho "+serial+"\n"), 0o700)
+			os.WriteFile(filepath.Join(broken, tool), []byte("#!/bin/sh\necho Handle "+serial+"\necho "+serial+" >&2\n"), 0o700)
 		}
 	}
 	for _, c := range []struct {
@@ -39,7 +40,7 @@ func TestInventoryExitCodes(t *testing.T) {
 		{"again", bin, "--out " + out + "/a", 0, 4, "", out + "/a: it is not empty"},
 		{"rotated", bin, "--rotate --out " + out + "/a", 0, 0, "--in " + out + "/a ", ""},
 		{"some", broken, "--out " + out + "/b", 0, 10, out + "/b holds serial numbers",
-			"owlet: no lshw.json: lshw is not in " + broken + "\nowlet inventory: incomplete: 1 of 4 "},
+			"\nowlet: no lshw.json: lshw is not in " + broken + "\nowlet inventory: incomplete: 2 of 4 "},
 		{"nothing", out, "--out " + out + "/c", 0, 11, "", "\nowlet inventory: nothing could be listed"},
 	} {
 		var stdout, stderr bytes.Buffer
@@ -56,6 +57,24 @@ func TestInventoryExitCodes(t *testing.T) {
 	}
 	if _, err := os.Stat(out + "/a.previous"); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestInventoryWhileAnotherRuns(t *testing.T) {
+	bin, out := t.TempDir(), t.TempDir()
+	at, err := os.Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer at.Close()
+	if err := syscall.Flock(int(at.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	var said bytes.Buffer
+	root := program.New(name, "", "", inventoryOf(0, []string{bin}))
+	if code := program.Run(t.Context(), root, []string{"inventory", "--out", out + "/a"}, &said, &said); code != 4 ||
+		said.String() != "owlet inventory: "+out+": another inventory is being taken there\n" {
+		t.Errorf("%d: %s", code, &said)
 	}
 }
 

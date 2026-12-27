@@ -20,6 +20,7 @@ contents() { # contents ARCHITECTURE
 install() { dnf install -y --disablerepo='*' "$@"; }
 version() { rpm -q --qf '%{VERSION}' "$1"; }
 remove() { rpm -e "$@"; }
+delete_inventories() { rm -r /var/lib/owlet/inventory; } # as docs/guides/inventory.md says
 beside_a_driver() {
   for stub in /work/stubs/*.rpm; do
     name=$(rpm -qp --qf '%{NAME}' "$stub")

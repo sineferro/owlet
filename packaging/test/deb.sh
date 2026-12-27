@@ -18,6 +18,7 @@ install() { apt-get install -y "$@" < /dev/null; }
 version() { dpkg-query -f '${Version}' -W "$1"; }
 installed() { [ "$(dpkg-query -f '${db:Status-Status}' -W "$1" 2> /dev/null)" = installed ]; }
 remove() { apt-get remove -y "$@"; }
+delete_inventories() { apt-get purge -y owlet; }
 beside_a_driver() {
   library=$libdir/libnvidia-ml.so.1
   for stub in /work/stubs/*.deb; do

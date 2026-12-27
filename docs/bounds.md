@@ -36,7 +36,8 @@ after 10 seconds, without end.
 | The list of `/sys/devices` | 256 MiB, also from roost | `inventory.maxDevices` | The same |
 | How long a tool may take | 5 minutes | `command.toolTime` | The same |
 
-A tool that waits for a broken device may not end when it is told to. Owlet does not wait for it.
+A tool that waits for a broken device may not end when it is told to. Owlet does not wait for it. What `dmidecode` or `lshw`
+writes on stderr has no limit but the time, because owlet keeps nothing of it.
 
 ## What NVML can show
 

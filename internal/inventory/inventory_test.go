@@ -29,6 +29,7 @@ func newServer(t *testing.T) server {
 	for _, tool := range []string{"dmidecode", "lspci", "lshw", "find"} {
 		s.tool(t, tool, "echo "+tool+" "+serial)
 	}
+	s.tool(t, "dmidecode", "echo Handle "+serial)
 	return s
 }
 
@@ -91,7 +92,7 @@ func same(t *testing.T, dir string, want map[string]string) {
 
 // whole is what the stand-ins of newServer give, in a directory.
 func whole(dir string) map[string]string {
-	return map[string]string{dir + "/": "", dir + "/dmidecode": "dmidecode " + serial + "\n",
+	return map[string]string{dir + "/": "", dir + "/dmidecode": "Handle " + serial + "\n",
 		dir + "/lspci-vvv": "lspci " + serial + "\n",
 		dir + "/lshw.json": "lshw " + serial + "\n", dir + "/sys-devices": "find " + serial + "\n"}
 }
@@ -102,16 +103,16 @@ func TestTheNamesAndCommands(t *testing.T) {
 	t.Setenv("LC_ALL", "de_DE.UTF-8")
 	s := newServer(t)
 	for _, tool := range []string{"dmidecode", "lspci", "lshw", "find"} {
-		s.tool(t, tool, `echo "${0##*/} $*"; tr '\0' '\n' < /proc/$$/environ | sort; pwd; cat`)
+		s.tool(t, tool, `echo "Handle ${0##*/} $*"; tr '\0' '\n' < /proc/$$/environ | sort; pwd; cat`)
 	}
 	var said strings.Builder
 	if err := Take(t.Context(), s.settings(&said)); err != nil || said.Len() > 0 {
 		t.Fatal(err, said.String())
 	}
 	rest := "\nLC_ALL=C\nPATH=" + s.bin + "\n/\n" // cat ends at once, because there is no input
-	same(t, s.out, map[string]string{"host/": "", "host/dmidecode": "dmidecode " + rest,
-		"host/lspci-vvv": "lspci -D -nn -vvv" + rest, "host/lshw.json": "lshw -json" + rest,
-		"host/sys-devices": "find /sys/devices" + rest})
+	same(t, s.out, map[string]string{"host/": "", "host/dmidecode": "Handle dmidecode " + rest,
+		"host/lspci-vvv": "Handle lspci -D -nn -vvv" + rest, "host/lshw.json": "Handle lshw -json" + rest,
+		"host/sys-devices": "Handle find /sys/devices" + rest})
 }
 
 func TestAToolThatFailsDoesNotStopTheOthers(t *testing.T) {
@@ -120,7 +121,7 @@ func TestAToolThatFailsDoesNotStopTheOthers(t *testing.T) {
 		{"failing", "echo " + serial + "; echo " + serial + " >&2; exit 1", "lshw ended with exit status 1"},
 		{"killed", "echo " + serial + "; kill -KILL $$", "lshw ended with signal: killed"},
 		{"silent", "echo " + serial + " >&2", "lshw listed nothing"},
-		{"with nothing but comments", "echo '# lshw'; echo '# No table: " + serial + "'; echo", "lshw listed nothing"},
+		{"blank", "echo; echo ' '; echo " + serial + " >&2", "lshw listed nothing"},
 		{"endless", "exec yes " + serial, "lshw printed more than 16 MiB"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -172,7 +173,7 @@ func TestAListingWithAGapIsKept(t *testing.T) {
 func TestTheSizeLimits(t *testing.T) {
 	s := newServer(t)
 	print := func(n string) string { return "yes | head -c " + n }
-	s.tool(t, "dmidecode", print("16777216"))
+	s.tool(t, "dmidecode", "echo Handle x; "+print("16777207"))
 	s.tool(t, "lspci", print("16777217"))
 	s.tool(t, "find", print("16777217"))
 	var said strings.Builder
@@ -183,6 +184,74 @@ func TestTheSizeLimits(t *testing.T) {
 	_, there := all["host/lspci-vvv"]
 	if there || len(all["host/dmidecode"]) != 1<<24 || len(all["host/sys-devices"]) != 1<<24+1 {
 		t.Errorf("there is %v, and it said %q", slices.Sorted(maps.Keys(all)), said.String())
+	}
+}
+
+// dmidecode says what it found of the tables before it lists them, and that one is broken only on stderr.
+func TestWhatDmidecodeSays(t *testing.T) {
+	const head = "echo '# dmidecode 3.6'; echo 'Getting SMBIOS data from sysfs.'; "
+	for _, c := range []struct{ name, does, says, file string }{
+		{"no table", head + "echo '# No SMBIOS nor DMI entry point found, sorry.'", "no dmidecode: dmidecode listed nothing", ""},
+		{"an entry point only", head + "echo 'SMBIOS 3.3 present.'; echo ' Handle " + serial + "' >&2",
+			"no dmidecode: dmidecode listed nothing", ""},
+		{"a warning", "echo a; echo Handle " + serial + "; echo " + serial + " >&2",
+			"dmidecode may lack something: dmidecode wrote on stderr", "a\nHandle " + serial + "\n"},
+		{"more warnings than a pipe holds", "yes " + serial + " | head -c 1000000 >&2; echo Handle x",
+			"dmidecode may lack something: dmidecode wrote on stderr", "Handle x\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := newServer(t)
+			s.tool(t, "dmidecode", c.does)
+			var said strings.Builder
+			if err := Take(t.Context(), s.settings(&said)); !errors.Is(err, ErrSome) {
+				t.Error(err)
+			}
+			if said.String() != c.says+"\n" {
+				t.Errorf("it said %q", said.String())
+			}
+			want := whole("host")
+			want["host/dmidecode"], want["host/missing.txt"] = c.file, said.String()
+			if c.file == "" {
+				delete(want, "host/dmidecode")
+			}
+			same(t, s.out, want)
+		})
+	}
+}
+
+// lspci also warns on servers that lack nothing. lshw, as root and without a terminal, has nothing to say there.
+func TestWhoseWarningsCount(t *testing.T) {
+	s := newServer(t)
+	for _, tool := range []string{"lspci", "lshw", "find"} {
+		s.tool(t, tool, "echo "+tool+" "+serial+"; echo "+serial+" >&2")
+	}
+	var said strings.Builder
+	if err := Take(t.Context(), s.settings(&said)); !errors.Is(err, ErrSome) {
+		t.Error(err)
+	}
+	if said.String() != "lshw.json may lack something: lshw wrote on stderr\n" {
+		t.Errorf("it said %q", said.String())
+	}
+	want := whole("host")
+	want["host/missing.txt"] = said.String()
+	same(t, s.out, want)
+}
+
+// until is a time limit that is over for the tool that writes to a pipe.
+func until(started string) func(context.Context) (context.Context, context.CancelFunc) {
+	end := make(chan context.CancelFunc, 1)
+	go func() {
+		os.ReadFile(started)
+		(<-end)()
+	}()
+	return func(ctx context.Context) (context.Context, context.CancelFunc) {
+		ctx, cancel := context.WithCancel(ctx)
+		select {
+		case <-end:
+		default:
+		}
+		end <- cancel
+		return ctx, cancel
 	}
 }
 
@@ -204,20 +273,8 @@ func TestAToolThatHangs(t *testing.T) {
 				gone <- err
 			}()
 			var said strings.Builder
-			set, end := s.settings(&said), make(chan context.CancelFunc, 1)
-			set.Limit = func(ctx context.Context) (context.Context, context.CancelFunc) {
-				ctx, cancel := context.WithCancel(ctx)
-				select {
-				case <-end:
-				default:
-				}
-				end <- cancel
-				return ctx, cancel
-			}
-			go func() {
-				os.ReadFile(started)
-				(<-end)()
-			}()
+			set := s.settings(&said)
+			set.Limit = until(started)
 			if err := Take(t.Context(), set); !errors.Is(err, ErrSome) {
 				t.Error(err)
 			}
@@ -231,6 +288,65 @@ func TestAToolThatHangs(t *testing.T) {
 			delete(want, "host/lspci-vvv")
 			want["host/missing.txt"] = said.String()
 			same(t, s.out, want)
+		})
+	}
+}
+
+// What left the tool's group cannot be ended with it, and may hold its output open for ever.
+func TestAChildInASessionOfItsOwn(t *testing.T) {
+	for _, c := range []struct{ tool, file, holds string }{
+		{"lspci", "lspci-vvv", "2>&-"},
+		{"dmidecode", "dmidecode", ">&-"}, // it holds stderr
+	} {
+		t.Run(c.tool, func(t *testing.T) {
+			s := newServer(t)
+			started, never := s.fifo(t, "started"), s.fifo(t, "never")
+			s.fifo(t, "ended")
+			// The child waits until the tool has ended.
+			s.tool(t, c.tool, "echo Handle; export aside; "+
+				`setsid sh -c 'read x < "$aside/ended"; echo > "$aside/started"; read x < "$aside/never"' `+c.holds+
+				` & exec 8> "$aside/ended"`)
+			var said strings.Builder
+			set := s.settings(&said)
+			set.Limit = until(started)
+			if err := Take(t.Context(), set); !errors.Is(err, ErrSome) {
+				t.Error(err)
+			}
+			if said.String() != "no "+c.file+": "+c.tool+" did not end in time\n" {
+				t.Errorf("it said %q", said.String())
+			}
+			os.WriteFile(never, nil, 0) // lets the child go
+		})
+	}
+}
+
+// Nothing of a tool runs on once it has ended, or has printed too much.
+func TestNothingOfAToolIsLeft(t *testing.T) {
+	for _, c := range []struct{ name, does, says string }{
+		{"too much, and then it waits", `yes | head -c 16777217; read x < "$aside/never"`,
+			"no lspci-vvv: lspci printed more than 16 MiB\n"},
+		{"a child of one that succeeds", `(read x < "$aside/never") > /dev/null & echo lspci`, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := newServer(t)
+			alive := s.fifo(t, "alive")
+			s.fifo(t, "never")
+			s.tool(t, "lspci", `exec 9> "$aside/alive"; `+c.does)
+			gone := make(chan error, 1)
+			go func() {
+				_, err := os.ReadFile(alive) // ends when no process has it open
+				gone <- err
+			}()
+			var said strings.Builder
+			if err := Take(t.Context(), s.settings(&said)); errors.Is(err, ErrSome) != (c.says != "") {
+				t.Error(err)
+			}
+			if said.String() != c.says {
+				t.Errorf("it said %q", said.String())
+			}
+			if err := <-gone; err != nil {
+				t.Error(err)
+			}
 		})
 	}
 }
@@ -291,6 +407,26 @@ func TestWhatIsThereIsNotWrittenOver(t *testing.T) {
 	}
 }
 
+// A result is a directory itself. A link to one would be replaced, or lead to another place.
+func TestALinkIsRefused(t *testing.T) {
+	for _, name := range []string{"host", "host.previous"} {
+		s := newServer(t)
+		s.tool(t, "dmidecode", `echo ran > "$aside/ran"`)
+		var said strings.Builder
+		set := s.settings(&said)
+		set.Rotate = true
+		os.Mkdir(filepath.Join(s.out, "real"), 0o700)
+		os.Symlink("real", filepath.Join(s.out, name))
+		_, file := errors.AsType[*fs.PathError](Take(t.Context(), set))
+		if !file || len(contents(t, s.aside)) > 0 {
+			t.Errorf("%s: it was not refused before the tools ran", name)
+		}
+		if to, err := os.Readlink(filepath.Join(s.out, name)); to != "real" {
+			t.Error(name, err)
+		}
+	}
+}
+
 func TestAnEmptyDirectoryIsFilled(t *testing.T) {
 	s := newServer(t)
 	var said strings.Builder
@@ -326,14 +462,14 @@ func TestRotation(t *testing.T) {
 	set.Rotate = true
 	take := func(serial string) {
 		t.Helper()
-		s.tool(t, "dmidecode", "echo "+serial)
+		s.tool(t, "dmidecode", "echo Handle "+serial)
 		if err := Take(t.Context(), set); err != nil {
 			t.Fatal(err)
 		}
 	}
 	as := func(dir, serial string) map[string]string {
 		all := whole(dir)
-		all[dir+"/dmidecode"] = serial + "\n"
+		all[dir+"/dmidecode"] = "Handle " + serial + "\n"
 		return all
 	}
 	both := func(newest, before string) map[string]string {
@@ -368,6 +504,45 @@ func TestRotation(t *testing.T) {
 		same(t, s.out, want)
 		os.Remove(mine)
 	}
+	odd := filepath.Join(s.out, "host.previous", "lshw.json")
+	os.Remove(odd)
+	os.MkdirAll(filepath.Join(odd, "mine"), 0o700)
+	if err := Take(t.Context(), set); !errors.Is(err, ErrTaken) {
+		t.Error("a directory with the name of a file:", err)
+	}
+	if _, err := os.Stat(filepath.Join(odd, "mine")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestRotationKeepsTheLastWholeOne(t *testing.T) {
+	s := newServer(t)
+	var said strings.Builder
+	set := s.settings(&said)
+	set.Rotate = true
+	for _, c := range []struct{ serial, lshw, latest, previous string }{
+		{"1", "exit 1", "1", ""},
+		{"2", "exit 1", "2", "1"},
+		{"3", "echo lshw", "3", "2"},
+		{"4", "exit 1", "4", "3"},
+		{"5", "exit 1", "5", "3"},
+		{"6", "echo lshw", "6", "3"},
+		{"7", "echo lshw", "7", "6"},
+	} {
+		s.tool(t, "dmidecode", "echo Handle "+c.serial)
+		s.tool(t, "lshw", c.lshw)
+		if err := Take(t.Context(), set); errors.Is(err, ErrSome) != (c.lshw == "exit 1") {
+			t.Error(c.serial, err)
+		}
+		all := contents(t, s.out)
+		latest, previous := all["host/dmidecode"], all["host.previous/dmidecode"]
+		if latest != "Handle "+c.latest+"\n" || strings.TrimPrefix(strings.TrimSpace(previous), "Handle ") != c.previous {
+			t.Errorf("after %s there are %q and %q", c.serial, latest, previous)
+		}
+		if left := unfinished(t, s); len(left) > 0 {
+			t.Errorf("after %s there is %q", c.serial, left)
+		}
+	}
 }
 
 func TestASignalLeavesNothing(t *testing.T) {
@@ -387,11 +562,20 @@ func TestASignalLeavesNothing(t *testing.T) {
 	same(t, s.out, map[string]string{})
 }
 
-// child has this test program take an inventory of a server in a process of its own, which can be killed.
-const child = "OWLET_TEST_INVENTORY"
+// child has this test program take an inventory of a server in a process of its own, which can be killed. With small, that one
+// can write no file of more than 4 KiB.
+const (
+	child = "OWLET_TEST_INVENTORY"
+	small = "OWLET_TEST_SMALL_FILES"
+)
 
 func TestMain(m *testing.M) {
 	if at := os.Getenv(child); at != "" {
+		if os.Getenv(small) != "" {
+			if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 4096, Max: 4096}); err != nil {
+				panic(err)
+			}
+		}
 		var said strings.Builder
 		dirs := strings.Split(at, ":")
 		if err := Take(context.Background(), (server{bin: dirs[0], out: dirs[1]}).settings(&said)); err != nil {
@@ -413,28 +597,46 @@ func unfinished(t *testing.T, s server) []string {
 	return all
 }
 
+// startChild takes an inventory of a server in another process.
+func startChild(t *testing.T, s server, env ...string) (*exec.Cmd, *strings.Builder) {
+	t.Helper()
+	cmd, said := exec.CommandContext(t.Context(), os.Args[0]), &strings.Builder{}
+	cmd.Env = append(append(os.Environ(), child+"="+s.bin+":"+s.out), env...)
+	cmd.Stderr = said
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	return cmd, said
+}
+
+// A disk that is full fails a write in the same way.
+func TestAFileThatCannotBeWritten(t *testing.T) {
+	s := newServer(t)
+	s.tool(t, "lspci", "yes | head -c 8192")
+	cmd, said := startChild(t, s, small+"=1")
+	if err := cmd.Wait(); err == nil || !strings.Contains(said.String(), syscall.EFBIG.Error()) {
+		t.Error(err, said)
+	}
+	same(t, s.out, map[string]string{})
+}
+
 func TestARunThatIsKilled(t *testing.T) {
 	s := newServer(t)
 	started, never := s.fifo(t, "started"), s.fifo(t, "never")
 	s.tool(t, "find", `echo x; echo started > "$aside/started"; read x < "$aside/never"`)
-	cmd := exec.CommandContext(t.Context(), os.Args[0])
-	cmd.Env = append(os.Environ(), child+"="+s.bin+":"+s.out)
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
+	cmd, _ := startChild(t, s)
 	os.ReadFile(started)
 	s.tool(t, "find", "echo find "+serial)
 
-	// Another run leaves alone what one at work has.
+	// Another run leaves alone what one at work has, and what that one is about to write.
 	var said strings.Builder
 	other := s.settings(&said)
-	if err := Take(t.Context(), other); err != nil {
+	if err := Take(t.Context(), other); !errors.Is(err, ErrBusy) {
 		t.Error(err)
 	}
-	if left := unfinished(t, s); len(left) != 1 {
+	if left := unfinished(t, s); len(left) != 1 || len(contents(t, s.out)) != 5 {
 		t.Errorf("while a run is at work there is %q", left)
 	}
-	os.RemoveAll(other.Dir)
 
 	cmd.Process.Kill()
 	cmd.Wait()
@@ -448,7 +650,7 @@ func TestARunThatIsKilled(t *testing.T) {
 	os.WriteFile(never, nil, 0) // lets the stand-in go, which outlived the run
 }
 
-// Two runs for one directory: the later one to end does not write over the other's result.
+// What another program puts there while a run is at work is not written over.
 func TestAResultThatAppearsMeanwhile(t *testing.T) {
 	s := newServer(t)
 	s.tool(t, "find", `echo x; mkdir "$out/host"; echo mine > "$out/host/notes"`)

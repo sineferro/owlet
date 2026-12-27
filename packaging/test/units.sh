@@ -52,14 +52,14 @@ is $timer ActiveState inactive
 # The unit keeps the newest inventory and the one before. The stand-ins come before the tools that a machine has in /usr/bin.
 inventory=/var/lib/owlet/inventory
 for tool in dmidecode lspci lshw find; do
-  printf '#!/bin/sh\ncat /run/serial\n' > /usr/sbin/$tool
+  printf '#!/bin/sh\necho "Handle $(cat /run/serial)"\n' > /usr/sbin/$tool
   chmod +x /usr/sbin/$tool
 done
 for serial in first second third; do
   echo $serial > /run/serial
   systemctl start owlet-inventory
 done
-grep -qx third $inventory/latest/lspci-vvv && grep -qx second $inventory/latest.previous/lspci-vvv ||
+grep -qx "Handle third" $inventory/latest/lspci-vvv && grep -qx "Handle second" $inventory/latest.previous/lspci-vvv ||
   fail "these are not the newest two"
 [ "$(ls $inventory/latest | tr '\n' ' ')" = "dmidecode lshw.json lspci-vvv sys-devices " ] || fail "a file is missing"
 [ "$(ls -A $inventory | wc -l)" = 2 ] || fail "there are more than two"
@@ -71,8 +71,12 @@ systemctl start owlet-inventory || fail "a failing tool fails the unit"
 rm /usr/sbin/dmidecode /usr/sbin/lspci /usr/sbin/lshw /usr/sbin/find
 systemctl enable $timer
 dpkg --remove owlet
-[ ! -e /var/lib/owlet ] || fail "a removal left the inventory"
+[ -s $inventory/latest/lspci-vvv ] && [ -s $inventory/latest.previous/lspci-vvv ] || fail "a removal took an inventory"
 [ ! -L /etc/systemd/system/timers.target.wants/$timer ] || fail "a removal left the timer enabled"
+dpkg -i /packages/owlet_*amd64.deb
+[ -s $inventory/latest/lspci-vvv ] || fail "installing it again took the inventory"
+dpkg --purge owlet
+[ ! -e /var/lib/owlet ] || fail "a purge left the inventory"
 dpkg -i /packages/owlet_*amd64.deb
 enabled disabled
 

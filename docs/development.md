@@ -36,7 +36,8 @@ headers, both architectures, tests, the race detector, and the file modes in the
 - **Time** is simulated with `testing/synctest`. Nothing in such a test may wait for the kernel, so these tests use a port of
   their own instead of a real one.
 - **The tools of an inventory** are stand-ins, scripts that a test writes. No test runs the real ones. A test process with
-  `OWLET_TEST_INVENTORY` set takes an inventory, so that a test can kill it.
+  `OWLET_TEST_INVENTORY` set takes an inventory, so that a test can kill it. With `OWLET_TEST_SMALL_FILES` too, its files cannot
+  grow beyond 4 KiB, as on a full disk.
 - **NVML** is loaded in a separate process, which is the same test program: `OWLET_TEST_NVML_READER` tells it to read the GPUs,
   and `OWLET_MOKKA_LIBRARY` names the library. Without the library, `TestLibrary` is skipped. The package tests use this program
   too.

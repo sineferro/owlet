@@ -109,13 +109,21 @@ out. Nobody could tell such a result from a whole one later.
 
 **A tool that fails leaves no file, and a file says so.** Half a listing looks like a server with half the hardware.
 
+**`dmidecode` and `lshw` are held to what they write on stderr, and `lspci` is not.** `dmidecode` says only there that a table
+is broken, and still reports success. `lshw` has nothing to say there when it runs as root and without a terminal. `lspci` also
+warns on healthy servers, so every inventory of one would be called incomplete.
+
+**One lock covers a whole run and the parent directory.** Two inventories at once list the same server twice. The lock is on the
+directory itself, so it leaves no file behind.
+
 ## The packages
 
 **The package enables `owlet.service` itself.** It does nothing without a port, so there is no reason to make you enable it. The
 timer of [the inventory](#the-inventory) is different, and stays off.
 
-**Removing the package deletes the inventories**, as it does the state. Otherwise raw data would stay on a server without the
-program that made it.
+**Removing the package keeps the inventories.** The state is made again at any time, but an inventory of last week is not. The
+cost is that raw data stays on a server without the program that made it. A deb has a second step for this, the purge, which
+deletes them. An rpm has none, so [the guide](guides/inventory.md#every-week) gives the command.
 
 **The boot does not wait for owlet.** Otherwise a silent simulator would hold it up. Only services that are ordered after owlet
 wait.

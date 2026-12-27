@@ -30,8 +30,18 @@ yourself](https://github.com/sineferro/roost/blob/main/docs/guides/capture.md) b
 **It must run as root.** For another user, `lspci` and `lshw` leave out serial numbers and registers, and still report success.
 The result would look whole, so owlet refuses.
 
-**A directory with something in it is left as it is**, and owlet exits with code 4. With `--rotate`, owlet replaces an earlier
-inventory, and keeps that one as `web1.previous`. It still refuses a directory that holds anything else.
+**A directory with something in it is left as it is**, and owlet exits with code 4. It exits with code 2 if `web1` is a file or a
+symbolic link.
+
+**With `--rotate`, owlet replaces an earlier inventory**, and keeps that one as `web1.previous`:
+
+- **An incomplete inventory never pushes out the last whole one.** If `web1` has a `missing.txt` and `web1.previous` has none,
+  owlet replaces `web1` and keeps `web1.previous`.
+- **It still refuses a directory that holds anything else** than files with the names above and `missing.txt`. It knows an
+  inventory only by these names. A directory of your own with nothing but such files counts as one, and is replaced.
+
+**Only one run at a time** can write into the same parent directory. A second one exits with code 4 at once, also if it is for
+another name.
 
 ## When something is missing
 
@@ -46,8 +56,11 @@ owlet inventory: incomplete: 1 of 4 listings are missing or may lack something
 
 - **There is no file for a tool that failed**, because a part of its output could pass for all of it. Owlet does not repeat what
   the tool said, because that may hold a serial number. Run the tool yourself to see it.
-- **`sys-devices` is the exception.** `find` reports a failure if a device disappears while it looks, so owlet keeps the list, and
-  says that it may lack something.
+- **Three files are kept although they may lack something**, and owlet says so. `find` reports a failure if a device disappears
+  while it looks at `/sys/devices`. `dmidecode` reports success even if a table is broken and it stops there: it says that only
+  on stderr. If it or `lshw` writes anything there, run the tool yourself to see what.
+- **Warnings of `lspci` do not count**, because it also prints them on a server that lacks nothing, for example about a device
+  whose Vital Product Data cannot be read.
 - `roost capture sanitize` ignores `missing.txt`.
 
 If no tool gives anything, owlet exits with code 11 and there is no directory. The directory appears only when all tools have
@@ -68,5 +81,8 @@ It starts `owlet-inventory.service` once a week. For an inventory at once, run `
 - A missing tool does not make the unit fail. `journalctl -u owlet-inventory` names it.
 - The unit has [fewer privileges than root](../security.md#the-inventory). In `lshw.json` you therefore see some file systems
   mounted in more places, or read-only.
-- An upgrade of the package leaves the timer as you set it. **Removing the package turns it off and deletes
-  `/var/lib/owlet`**, with both inventories.
+- An upgrade of the package leaves the timer as you set it.
+- **Removing the package turns the timer off and keeps the inventories**, because nobody can take an old one again. They are raw
+  data, so delete them when you no longer need them:
+  - On Debian and Ubuntu, `apt-get purge owlet` deletes `/var/lib/owlet/inventory`, also after the package was removed.
+  - On RHEL and its rebuilds, run `rm -r /var/lib/owlet/inventory`.

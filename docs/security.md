@@ -55,14 +55,17 @@ machine.
 `owlet inventory` is the one part that is meant for real servers too. Its output is raw data of the server.
 
 - **It is off.** Nothing runs it but you, or the timer of the package if you enable it.
-- **It stays on the server.** Owlet sends it nowhere, and writes only to the directory that you name.
+- **It stays on the server.** Owlet sends it nowhere. It writes to the directory that you name, and beside it to a hidden work
+  directory, `.NAME.unfinished-NUMBER`, and with `--rotate` to `DIR.previous`.
 - **Only root can read it.** The directory has mode 0700 and the files 0600 from the moment that they are made, whatever the
   umask. If a parent directory belongs to another user, that user can still rename or remove the result.
-- **No message holds its contents.** Owlet discards what a tool prints on stderr, and says only which tool failed, and how.
+- **No message holds its contents.** Owlet discards what a tool prints on stderr, and says only which tool failed, and how. Of
+  `dmidecode` and `lshw` it also says whether they wrote there at all.
 - **It runs four programs as root**, without a shell and with an environment of its own. It looks for them only in `/usr/sbin`,
   `/usr/bin`, `/sbin` and `/bin`, not in your `PATH`. Each has [a limit on its time and
   output](bounds.md#the-tools-of-an-inventory).
-- **The result of a killed run never has the final name.** It keeps a hidden name beside it until the next run removes it.
+- **The result of a killed run never has the final name.** It keeps its hidden name until the next run removes it.
+- **Removing the package keeps the inventories.** [The guide](guides/inventory.md#every-week) says how to delete them.
 
 `owlet-inventory.service` keeps two of root's capabilities: `CAP_SYS_ADMIN`, without which the kernel hides most registers of PCI
 devices, and `CAP_SYS_RAWIO` for `/dev/mem`. It can read devices and write to none, except for the generic SCSI devices, which

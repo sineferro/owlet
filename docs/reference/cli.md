@@ -143,7 +143,8 @@ Flags:
 
 ```text
 Save what this server's operating system lists about its hardware, in a new directory. It works on any server,
-with or without a simulator, and sends nothing anywhere. It must run as root.
+with or without a simulator, and sends nothing anywhere. It must run as root. Only one can run at a time for all
+results in the same parent directory.
 
 These are the files, and the commands whose output they hold:
 
@@ -156,13 +157,14 @@ They hold serial numbers and addresses, and only root can read them. Before you 
 "roost capture sanitize", which reads this directory.
 
 A tool that is missing, fails, prints too much or takes longer than five minutes does not stop the others. inventory
-says so on stderr and in the file missing.txt. The directory appears when all tools have ended. A run that is killed
-leaves only a directory .NAME.unfinished-NUMBER beside it, which the next run for the same directory removes.
+says so on stderr and in the file missing.txt. It also does so if dmidecode or lshw writes on stderr, because its
+listing may then lack something. The directory appears when all tools have ended. A run that is killed leaves only a directory
+.NAME.unfinished-NUMBER beside it, which the next run for the same directory removes.
 
 Exit codes:
   0   all four files are there
-  2   usage error: a bad flag, not root, or a directory that cannot be written
-  4   the directory has something in it: with --rotate, something else than an inventory
+  2   usage error: a bad flag, not root, or a directory that is a link or cannot be written
+  4   the directory has something in it (with --rotate, something else than an inventory), or another run is at work beside it
   5   internal error
   10  the directory is there, but a file is missing or may lack something
   11  no tool gave anything, or a signal stopped the run: the directory was not written
@@ -173,7 +175,7 @@ Usage:
 Flags:
   -h, --help         help for inventory
       --out string   the directory to write, which must be empty or not exist; required
-      --rotate       replace an earlier inventory in that directory, and keep it as DIR.previous, in place of the one there
+      --rotate       replace an earlier inventory in that directory, and keep it as DIR.previous, but never in place of the last whole one
 ```
 
 ## `owlet mokka`
