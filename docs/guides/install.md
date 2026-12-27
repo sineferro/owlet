@@ -57,6 +57,8 @@ the driver's library, which conflicts with `owlet-nvml`, so copy only the progra
   An example of that file is in `/usr/share/owlet/gpus.example.yaml`. The unit is ready when both of Mokka's files are written.
   After you add or change your file, run `systemctl restart owlet-mokka`.
 
+The package also has `owlet-inventory.service` and its timer. They are off, and belong to [the inventory](inventory.md).
+
 ## A program that uses GPUs
 
 **Start it after the units.** Put this in its unit, or in a drop-in if you did not write the unit:
@@ -96,7 +98,8 @@ journalctl -u owlet -u owlet-mokka
 **To turn owlet off**, run `systemctl mask --now owlet owlet-mokka`. `systemctl disable` has no effect, and after a plain `stop`
 the next boot starts it again. A package upgrade restarts the units that are running, and leaves alone those that you stopped.
 
-Removing the package deletes `/run/owlet`. It keeps the files that you put into `/etc/owlet`.
+Removing the package deletes `/run/owlet`, and `/var/lib/owlet` with [the inventories](inventory.md#every-week). It keeps the
+files that you put into `/etc/owlet`.
 
-Both units run as root, but without capabilities and with a read-only file system, except for their own directory in `/run`.
-[Security](../security.md#what-the-units-may-do) has the details.
+`owlet` and `owlet-mokka` run as root, but without capabilities and with a read-only file system, except for their own directory
+in `/run`. [Security](../security.md#what-the-units-may-do) has the details.

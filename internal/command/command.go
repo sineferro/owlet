@@ -33,7 +33,9 @@ a file that any program can read, and shows its GPUs to programs that use NVIDIA
 
 follow reads the server's state from the simulator's port and keeps a file up to date with it. mokka turns that file
 into the files of Mokka's library, which stands in for NVIDIA's NVML. wait waits for the port when the machine starts.
-In the machine, the units owlet.service and owlet-mokka.service run all three.`,
+In the machine, the units owlet.service and owlet-mokka.service run all three.
+
+inventory has nothing to do with these: it saves what the operating system of any server lists about its hardware.`,
 		program.Exits(waitCommand(),
 			program.Exit{Code: program.Done, Text: "the port exists"},
 			program.Exit{Code: program.Findings, Text: "there is no port"},
@@ -46,7 +48,8 @@ In the machine, the units owlet.service and owlet-mokka.service run all three.`,
 			program.Exit{Code: program.Usage,
 				Text: "usage error: a bad flag, or a file or directory that is missing or cannot be used"},
 			program.Exit{Code: unreadable, Text: "the state cannot be read, or a UUID, PCI address or fabric GUID in it is " +
-				"invalid or used twice"}))
+				"invalid or used twice"}),
+		inventoryOf(os.Geteuid(), systemDirs))
 }
 
 // withCode gives an error the exit code that fits it.

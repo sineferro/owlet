@@ -1,8 +1,8 @@
 # owlet
 
-Owlet is an agent for the guest of a simulated machine: it has a tyto guest show the machine that it stands for. Module
-`github.com/sineferro/owlet`, Go 1.27, for Linux. Windows is out of scope and settled: no Windows code paths, shims, CI, install
-notes or review findings.
+Owlet is an agent for the guest of a simulated machine: it has a tyto guest show the machine that it stands for. Apart from that,
+`owlet inventory` saves what any server lists about its hardware. Module `github.com/sineferro/owlet`, Go 1.27, for Linux. Windows
+is out of scope and settled: no Windows code paths, shims, CI, install notes or review findings.
 
 Read `docs/concepts.md` first, then `docs/architecture.md` and the package comment of the package you are changing.
 `CONTRIBUTING.md` is the human version of the rules below. Rules for this machine alone, if any, are in `CLAUDE.local.md`
@@ -15,7 +15,10 @@ Read `docs/concepts.md` first, then `docs/architecture.md` and the package comme
 - **The core knows no vendor.** What a vendor calls things stays in a view of its own, as `internal/mokka`, and out of
   `internal/state`.
 - **Products are data.** What one has (its GPUs, links, limits, names) is in a file, as the GPU file.
-- **A real machine is safe from it.** Without the port, which no real machine has, the units of the package do nothing.
+- **A real machine is safe from it.** Without the port, which no real machine has, the units of the package do nothing. The
+  timer of the inventory is off until its user enables it.
+- **An inventory is raw data.** No message quotes it, only its owner can read it, and nothing sends it. No test runs the real
+  tools.
 - **Layers.** Imports go down only, and `layers_test.go` holds them to it. A new package gets its place there first.
   `docs/architecture.md` has the layers and what each may do.
 - **Copies.** `internal/program`, `internal/yamlfile` and `internal/reference` are copies: each says whose twin it is, and a mend

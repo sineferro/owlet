@@ -12,14 +12,17 @@ Only the latest release is supported. A fix goes into the next release.
 ## Scope
 
 owlet runs as root in a virtual machine that is used for testing, and trusts the simulator that runs the machine. A real server
-does not have the port through which the state arrives, so the package's units do nothing there. [The security
+does not have the port through which the state arrives, so the package's units do nothing there, unless you turn on the timer of
+`owlet inventory`. [The security
 page](docs/security.md) says what is protected, and how.
 
 These are vulnerabilities:
 
 - Another user of the machine can gain privileges, or change what programs see, through owlet, its units or its packages.
 - A malfunctioning simulator can hang owlet or exhaust its memory.
-- The units change anything on a machine without the port, other than creating the empty directory `/run/owlet`.
+- The units change anything on a machine without the port, other than creating the empty directory `/run/owlet`, and
+  `/var/lib/owlet` if you use the inventory's unit.
+- Another user can read an inventory, or a message of owlet holds a part of one.
 
 This is not one:
 

@@ -1,0 +1,35 @@
+[Unit]
+Description=Inventory of this server, as its operating system lists it
+Documentation=https://github.com/sineferro/owlet
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/owlet inventory --rotate --out /var/lib/owlet/inventory/latest
+# A tool that is not installed is no failure of the unit. The log and missing.txt name it.
+SuccessExitStatus=10
+Nice=10
+StateDirectory=owlet/inventory
+StateDirectoryMode=0700
+
+# Root, because only root can read serial numbers. lspci needs CAP_SYS_ADMIN for all registers and the Vital Product Data, and
+# CAP_SYS_RAWIO is for /dev/mem, where older firmware has the tables of dmidecode. It may only read devices, but for the generic
+# ones of SCSI: lshw asks disks for their names through them, and opens them for writing too.
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_RAWIO
+DeviceAllow=block-* r
+DeviceAllow=char-* r
+DeviceAllow=char-sg rw
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+# With ProtectKernelModules, lspci could not name the modules for a device. No capability and no system call here loads one.
+# With PrivateNetwork, the listings would lack the network interfaces. lshw asks the kernel about them through a socket.
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX AF_INET
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

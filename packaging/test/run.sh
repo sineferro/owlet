@@ -35,6 +35,7 @@ files > /tmp/before
 install /work/old/owlet[_-][0-9]*$amd64.$format /work/old/owlet-nvml*$amd64.$format
 old=$(version owlet)
 echo mine > /etc/owlet/gpus.yaml
+mkdir -p /var/lib/owlet/inventory/latest
 install /packages/owlet[_-][0-9]*$amd64.$format /packages/owlet-nvml*$amd64.$format
 [ "$(version owlet)" != "$old" ] || fail "the version is still $old"
 [ "$(cat /etc/owlet/gpus.yaml)" = mine ] || fail "an upgrade changed the user's gpus.yaml"
@@ -67,6 +68,7 @@ beside_a_driver
 remove owlet owlet-nvml
 [ "$(cat /etc/nvml-mock/config.yaml)" = "of the user" ] || fail "a removal took a file that is not owlet's"
 [ ! -e /run/owlet ] || fail "a removal left the state"
+[ ! -e /var/lib/owlet ] || fail "a removal left the inventory"
 files > /tmp/after
 same /tmp/before /tmp/after || fail "something is left"
 

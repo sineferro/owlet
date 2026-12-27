@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly inventory of this server
+Documentation=https://github.com/sineferro/owlet
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=1h
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

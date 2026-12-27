@@ -89,9 +89,33 @@ Mokka, so that both understand it in the same way.
 
 **Health "critical" is shown as a memory error.** This is a stand-in, chosen because DCGM reports a memory error as a failure.
 
+## The inventory
+
+**It is separate from showing the machine.** `follow` and `mokka` write what the simulator says, for programs in a guest.
+`inventory` only reads what the operating system says, on any server. It shares no file, port or unit with them, so neither can
+break the other.
+
+**It is off by default.** Its output holds the serial numbers of a real server. Nobody should have such files because they
+installed a package, so the command runs only when called, and the package does not enable the timer.
+
+**It saves the output of the usual tools, unread.** roost knows how to sanitize exactly these. A format of owlet's own would need
+a second sanitizer. For the same reason owlet does not sanitize anything itself.
+
+**It does not collect from many servers, send or compare.** You already have a way to run a command on a fleet and to copy files,
+and it knows your keys and networks.
+
+**Without root it refuses, rather than saving less.** `lspci` and `lshw` do not fail for another user, but silently leave things
+out. Nobody could tell such a result from a whole one later.
+
+**A tool that fails leaves no file, and a file says so.** Half a listing looks like a server with half the hardware.
+
 ## The packages
 
-**The package enables itself.** Its units do nothing without a port, so there is no reason to make you enable them.
+**The package enables `owlet.service` itself.** It does nothing without a port, so there is no reason to make you enable it. The
+timer of [the inventory](#the-inventory) is different, and stays off.
+
+**Removing the package deletes the inventories**, as it does the state. Otherwise raw data would stay on a server without the
+program that made it.
 
 **The boot does not wait for owlet.** Otherwise a silent simulator would hold it up. Only services that are ordered after owlet
 wait.

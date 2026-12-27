@@ -12,12 +12,15 @@ so a view that you write yourself works in exactly the same way as `owlet mokka`
 ```
 main.go
    |
-internal/command       follow, mokka and wait; the port and the clock
+internal/command       follow, mokka, wait and inventory; the port and the clock
    |          \
    |        internal/mokka     turns the state file into Mokka's two files, as the GPU file says
    |          /
 internal/state         a line of the port, the machine in memory, the state file
 ```
+
+`internal/inventory` stands apart: it runs the tools of `owlet inventory` and saves what they print, and uses neither the port nor
+the state.
 
 Three more packages stand beside these: `internal/program` is a command-line framework that owlet shares with other programs,
 `internal/yamlfile` reads configuration files, and `internal/reference` contains the tests that keep `docs/reference` in step with
@@ -31,12 +34,14 @@ first.
 1. `internal/state` is the core. It handles the state in memory and in its file, and knows nothing about vendors.
 2. Views, such as `internal/mokka`, turn the state file into something that programs can read. They do not know about each other
    and do not open the port.
-3. `internal/program` handles exit codes, help, version, shell completion and the reference pages. `internal/yamlfile` reads
+3. `internal/inventory` imports nothing from this module. It is the only package that starts other programs. `internal/command`
+   gives it their time limit.
+4. `internal/program` handles exit codes, help, version, shell completion and the reference pages. `internal/yamlfile` reads
    configuration files. These two and `internal/reference` import nothing from this module. They are copies of packages in other
    projects, which are named in each copy, and a fix has to be made in all of them.
-4. `internal/command` opens the port and starts the views. It is the only package that reads the clock, with one exception:
+5. `internal/command` opens the port and starts the views. It is the only package that reads the clock, with one exception:
    `internal/program` lets a second signal end the program from one second after the first. No package uses the network.
-5. The root has `main.go` and the tests that cover the whole repository.
+6. The root has `main.go` and the tests that cover the whole repository.
 
 All packages are internal, so no other module can import them.
 

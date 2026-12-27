@@ -19,7 +19,8 @@ to every change:
 
 - **owlet makes nothing up.** It shows what the simulator says. If something has no counterpart in NVML, the docs
   say so.
-- **Its units do nothing on a real server**, because a real server does not have the port.
+- **Its units do nothing on a real server**, because a real server does not have the port. The timer of `owlet inventory` is
+  the exception, and is off until its user enables it.
 - **Products differ in data, not code.** What a product has belongs in a file, [the GPU file](docs/reference/gpus-file.md). A
   vendor's own terms belong in a view, such as `internal/mokka`.
 - **No vendor's binary** belongs in the repository, a package or a test, and no test may run one.
