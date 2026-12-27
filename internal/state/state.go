@@ -26,8 +26,8 @@ const unsaid = math.MinInt
 // because one line has to hold them.
 const maxLine = 16 << 20
 
-// Machine is what is known about a machine: values under the keys of tyto's model, which this package does not interpret. A value
-// may be empty.
+// Machine is what is known about a machine: values under the keys of tyto's model, which this package does not interpret, and the
+// facts beside them, whose keys are never a value's. A value may be empty.
 type Machine map[string]string
 
 // message is a line of the port.
@@ -38,6 +38,9 @@ type message struct {
 	All map[string]*string `json:"all"`
 	// The keys that changed since the line before, in a line without `all`. A key that is gone has null.
 	Set map[string]*string `json:"set"`
+	// What is fixed about the machine and not part of its state, such as the PCI address of a part: all of it in a line with
+	// `all`, and otherwise the keys that changed. A key that is gone has null.
+	Facts map[string]*string `json:"facts"`
 }
 
 // Errors in what the simulator sends.
@@ -81,14 +84,16 @@ func ReadPort(port io.Reader, changed func(Machine) error) error {
 		case err == nil && got.All != nil:
 			m = Machine{}
 			m.set(got.All)
+			m.set(got.Facts)
 		case m == nil && (err == nil || rest):
 			continue
 		case err != nil:
 			return fmt.Errorf("%w: %w", ErrPort, err)
-		case got.Set == nil:
+		case got.Set == nil && got.Facts == nil:
 			continue
 		default:
 			m.set(got.Set)
+			m.set(got.Facts)
 		}
 		if m.size() > maxLine {
 			return fmt.Errorf("%w: the state is too large", ErrPort)

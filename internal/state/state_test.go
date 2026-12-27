@@ -49,6 +49,12 @@ func TestReadPort(t *testing.T) {
 {"format":1,"all":{"x:new kind":"y"},"later":{"a":2}}
 {"format":1,"later":"z"}
 `, []string{`{"x:new kind":"y"}`}},
+		{"facts beside the state", `{"format":1,"all":{"a":"1"},"facts":{"card1.pci-address":"0000:41:00.0","b":"2"}}
+{"format":1,"set":{"a":"3"}}
+{"format":1,"facts":{"b":null}}
+{"format":1,"all":{"a":"4"},"facts":{}}
+`, []string{`{"a":"1","b":"2","card1.pci-address":"0000:41:00.0"}`, `{"a":"3","b":"2","card1.pci-address":"0000:41:00.0"}`,
+			`{"a":"3","card1.pci-address":"0000:41:00.0"}`, `{"a":"4"}`}},
 		{"a line that the end cuts short", `{"format":1,"all":{"a":"1"}}` + "\n" + `{"format":1,"set":{"a":"2"}}`,
 			[]string{`{"a":"1"}`}},
 	} {
@@ -72,6 +78,7 @@ func TestReadPortRefuses(t *testing.T) {
 		{"a line that is no JSON", all + "hello\n", ErrPort},
 		{"a line without a format", all + `{"set":{"a":"3"}}` + "\n", ErrPort},
 		{"a value that is no text", all + `{"format":1,"set":{"a":3}}` + "\n", ErrPort},
+		{"a fact that is no text", all + `{"format":1,"facts":{"a":3}}` + "\n", ErrPort},
 		{"a line without end", strings.Repeat(" ", maxLine+1), ErrPort},
 		{"a format below any other", `{"format":-1,"all":{"a":"1"}}` + "\n", ErrFormat},
 		{"a first state without a format", `{"all":{"a":"1"}}` + "\n", ErrPort},

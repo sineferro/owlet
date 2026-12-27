@@ -137,12 +137,13 @@ The names are those of the parts and signals in the platform's `hardware.yaml`. 
 | `f:gpu0.absent` | The part is removed: `machine-remove` of the operator's API takes it off the bus |
 | `f:gpu0.dark`, `.misseat`, `.fallback` | The part is dead after a flash, badly seated, or running its other firmware |
 
-To show the UUID and the part number, name their keys in your GPU file as `uuid` and `partNumber`. The example leaves them out.
+To show the UUID, the part number and the PCI address, name their keys in your GPU file as `uuid`, `partNumber` and
+`pciAddress`. The example leaves them out. The key of the PCI address is `{gpu}.pci-address`. tyto sends it from v0.11.0 on,
+if the platform's PCI layout has the part and no slot of the virtual machine does. It is the address in the machine that is
+simulated, not in the guest.
 
 **These do not get through yet:**
 
-- The PCI address. From v0.11.0 tyto sends the one that the platform's PCI layout has for the part, but beside the keys, in a
-  member `facts` that owlet ignores.
 - The fabric GUID. tyto can send a GUID of a part, `q:gpu0.guid`, but nobody has checked that it is the one that NVML means.
 - A memory error. Health "critical" is the only sign of one.
 

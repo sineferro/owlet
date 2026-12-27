@@ -49,7 +49,6 @@ guide](guides/inventory.md) says how to use it.
 
 ## Not done yet
 
-- Owlet does not read [the PCI address](guides/gpus.md#what-tyto-sends-of-a-gpu) that tyto sends of a GPU.
 - Owlet does not write an Xid to the kernel log, as a real driver does. After a restart it could not tell whether it had already
   written the line, and DCGM reads the log from its beginning.
 - A view learns of a change only from the file. There is no socket to subscribe to.
