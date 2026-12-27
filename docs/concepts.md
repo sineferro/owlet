@@ -34,6 +34,12 @@ terms.
   empty directory, `/run/owlet`, until the next boot.
 - **Data flows one way.** Nothing in the guest can change the machine through owlet.
 
+## The inventory
+
+`owlet inventory` is a separate use, for real servers too. It saves what the operating system lists about the hardware, so that
+[roost](https://github.com/sineferro/roost) can sanitize it. It reads no state and shows nothing to programs. [Its
+guide](guides/inventory.md) says how to use it.
+
 ## What owlet is not
 
 - **It does not emulate a GPU.** Programs can only query the GPUs through NVML. They cannot run anything on them.

@@ -47,6 +47,17 @@ safety rule, 5 an internal error. Codes from 10 are each command's own. A comman
 | 5 | internal error |
 | 10 | the simulator uses a different state format |
 
+## `owlet inventory`
+
+| Code | Meaning |
+| ---- | ------- |
+| 0 | all four files are there |
+| 2 | usage error: a bad flag, not root, or a directory that is a link or cannot be written |
+| 4 | the directory has something in it (with --rotate, something else than an inventory), or another run is at work beside it |
+| 5 | internal error |
+| 10 | the directory is there, but a file is missing or may lack something |
+| 11 | no tool gave anything, or a signal stopped the run: the directory was not written |
+
 ## `owlet mokka`
 
 | Code | Meaning |

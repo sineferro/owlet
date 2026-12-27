@@ -14,6 +14,8 @@ follow reads the server's state from the simulator's port and keeps a file up to
 into the files of Mokka's library, which stands in for NVIDIA's NVML. wait waits for the port when the machine starts.
 In the machine, the units owlet.service and owlet-mokka.service run all three.
 
+inventory has nothing to do with these: it saves what the operating system of any server lists about its hardware.
+
 Usage:
   owlet [flags]
   owlet [command]
@@ -21,6 +23,7 @@ Usage:
 Available Commands:
   completion  Generate the autocompletion script for bash, zsh or fish
   follow      Keep a file up to date with the machine's state
+  inventory   Save what the operating system lists about the hardware
   mokka       Show the machine's GPUs through NVIDIA's Mokka
   version     Print the version of this build
   wait        Wait for tyto's port, and fail if there is none
@@ -134,6 +137,45 @@ Flags:
   -h, --help           help for follow
       --port string    the port on which tyto sends the state (default "/dev/virtio-ports/tyto.state")
       --state string   the file to write the state to. Its directory must exist (default "/run/owlet/state.json")
+```
+
+## `owlet inventory`
+
+```text
+Save what this server's operating system lists about its hardware, in a new directory. It works on any server,
+with or without a simulator, and sends nothing anywhere. It must run as root. Only one can run at a time for all
+results in the same parent directory.
+
+These are the files, and the commands whose output they hold:
+
+  dmidecode     dmidecode
+  lspci-vvv     lspci -D -nn -vvv
+  lshw.json     lshw -json
+  sys-devices   find /sys/devices
+
+They hold serial numbers and addresses, and only root can read them. Before you share them, replace those with
+"roost capture sanitize", which reads this directory.
+
+A tool that is missing, fails, prints too much or takes longer than five minutes does not stop the others. inventory
+says so on stderr and in the file missing.txt. It also does so if dmidecode or lshw writes on stderr, because its
+listing may then lack something. The directory appears when all tools have ended. A run that is killed leaves only a directory
+.NAME.unfinished-NUMBER beside it, which the next run for the same directory removes.
+
+Exit codes:
+  0   all four files are there
+  2   usage error: a bad flag, not root, or a directory that is a link or cannot be written
+  4   the directory has something in it (with --rotate, something else than an inventory), or another run is at work beside it
+  5   internal error
+  10  the directory is there, but a file is missing or may lack something
+  11  no tool gave anything, or a signal stopped the run: the directory was not written
+
+Usage:
+  owlet inventory --out DIR [flags]
+
+Flags:
+  -h, --help         help for inventory
+      --out string   the directory to write, which must be empty or not exist; required
+      --rotate       replace an earlier inventory in that directory, and keep it as DIR.previous, but never in place of the last whole one
 ```
 
 ## `owlet mokka`

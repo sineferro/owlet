@@ -15,9 +15,9 @@ server.
 port](docs/data-path.md#the-port) that owlet reads. [Not everything about a GPU](docs/guides/gpus.md#what-tyto-sends-of-a-gpu)
 gets through yet: its UUID and part number need tyto v0.11.0, and owlet does not read its PCI address.
 
-**There are two packages.** `owlet` does nothing on a real server, because the port is not there. `owlet-nvml` installs a library
-in the place of NVIDIA's `libnvidia-ml.so.1`, so it is only for machines without NVIDIA's driver, and refuses to install beside
-one. Neither contains vendor binaries: you bring programs such as `nvidia-smi` yourself.
+**There are two packages.** `owlet` does nothing by itself on a real server, because the port is not there. `owlet-nvml` installs
+a library in the place of NVIDIA's `libnvidia-ml.so.1`, so it is only for machines without NVIDIA's driver, and refuses to install
+beside one. Neither contains vendor binaries: you bring programs such as `nvidia-smi` yourself.
 
 ## Where this fits
 
@@ -43,11 +43,13 @@ one. Neither contains vendor binaries: you bring programs such as `nvidia-smi` y
 owlet follow     read the server's state from the port, and keep a file up to date with it
 owlet mokka      turn that file into the files of Mokka, NVIDIA's mock of NVML
 owlet wait       wait for the port when the guest starts, and fail if there is none
+owlet inventory  save what any server's operating system lists about its hardware, for roost to sanitize
 owlet version    print the version of this build
 ```
 
-In a guest, the package's systemd units run these for you. Your own programs can read the state file too, in any language: see
-[the file](docs/data-path.md#the-file).
+In a guest, the package's systemd units run the first three for you. `owlet inventory` is separate from them and also for real
+servers: it runs only when you call it, or turn on its timer. [Its guide](docs/guides/inventory.md) says more. Your own programs
+can read the state file too, in any language: see [the file](docs/data-path.md#the-file).
 
 ## Read
 
@@ -55,7 +57,7 @@ In a guest, the package's systemd units run these for you. Your own programs can
   together](docs/architecture.md), [security](docs/security.md), [bounds](docs/bounds.md),
   [design decisions](docs/design-decisions.md), [implementation notes](docs/implementation-notes.md).
 - Guides: [try it](docs/guides/try.md), [install it in a guest](docs/guides/install.md),
-  [describe your GPUs](docs/guides/gpus.md).
+  [describe your GPUs](docs/guides/gpus.md), [save an inventory of a server](docs/guides/inventory.md).
 - References: [commands](docs/reference/cli.md), [exit codes](docs/reference/exit-codes.md),
   [the GPU file](docs/reference/gpus-file.md),
   [a line of the state](docs/reference/state-format.md), [glossary](docs/reference/glossary.md).

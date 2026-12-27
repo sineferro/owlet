@@ -9,7 +9,8 @@ description: |
   Reads the state of the server from a port of the simulator tyto, and keeps
   it in a file that any program can read. Shows its GPUs through a mock of
   NVML, which is in the package owlet-nvml. Without the port, as on a real
-  server, its units do nothing.
+  server, these units do nothing. The command owlet inventory saves what any
+  server lists about its hardware, and its timer is off until you enable it.
 homepage: https://github.com/sineferro/owlet
 # Includes the licenses of what is linked in. Their texts are in the package.
 license: Apache-2.0 AND BSD-3-Clause AND MIT
@@ -25,7 +26,12 @@ contents:
     dst: /usr/lib/systemd/system/owlet.service
   - src: packaging/owlet-mokka.service
     dst: /usr/lib/systemd/system/owlet-mokka.service
-  # The package enables the unit itself, without a script, because systemd skips it if there is no port.
+  # Nothing enables these two: a user does.
+  - src: packaging/owlet-inventory.service
+    dst: /usr/lib/systemd/system/owlet-inventory.service
+  - src: packaging/owlet-inventory.timer
+    dst: /usr/lib/systemd/system/owlet-inventory.timer
+  # The package enables owlet.service itself, without a script, because systemd skips it if there is no port.
   - dst: /usr/lib/systemd/system/multi-user.target.wants
     type: dir
   - src: ../owlet.service
@@ -51,6 +57,8 @@ contents:
     expand: true
     packager: rpm
     type: license
+# The tools of owlet inventory, which names those that are not there.
+recommends: [dmidecode, lshw, pciutils]
 scripts:
   postinstall: packaging/postinstall.sh
   preremove: packaging/preremove.sh

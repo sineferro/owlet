@@ -24,12 +24,61 @@ for unit in owlet owlet-mokka; do
 done
 [ -z "$(ls -A /run/owlet)" ] || fail "a unit that is skipped leaves files"
 systemd-analyze verify /usr/lib/systemd/system/owlet.service /usr/lib/systemd/system/owlet-mokka.service
+systemd-analyze verify /usr/lib/systemd/system/owlet-inventory.service /usr/lib/systemd/system/owlet-inventory.timer
 udevadm verify /usr/lib/udev/rules.d/60-owlet.rules
 grep -qxF 'SUBSYSTEM=="virtio-ports", ATTR{name}=="tyto.state", TAG+="systemd", ENV{SYSTEMD_WANTS}+="owlet.service"' \
   /usr/lib/udev/rules.d/60-owlet.rules || fail "the udev rule is another"
 
 ! systemctl show --property After --value multi-user.target | grep -q owlet.service ||
   fail "the boot waits for owlet"
+
+# The inventory is off until the user turns it on, and an upgrade leaves that as it is.
+timer=owlet-inventory.timer
+enabled() { [ "$(systemctl is-enabled $timer)" = "$1" ] || fail "the timer is not $1"; }
+enabled disabled
+is $timer ActiveState inactive
+is owlet-inventory ActiveState inactive
+[ ! -e /var/lib/owlet ] || fail "there is an inventory that nobody asked for"
+systemctl enable --now $timer
+is $timer ActiveState active
+dpkg -i /packages/owlet_*amd64.deb
+enabled enabled
+is $timer ActiveState active
+systemctl disable --now $timer
+dpkg -i /packages/owlet_*amd64.deb
+enabled disabled
+is $timer ActiveState inactive
+
+# The unit keeps the newest inventory and the one before. The stand-ins come before the tools that a machine has in /usr/bin.
+inventory=/var/lib/owlet/inventory
+for tool in dmidecode lspci lshw find; do
+  printf '#!/bin/sh\necho "Handle $(cat /run/serial)"\n' > /usr/sbin/$tool
+  chmod +x /usr/sbin/$tool
+done
+for serial in first second third; do
+  echo $serial > /run/serial
+  systemctl start owlet-inventory
+done
+grep -qx "Handle third" $inventory/latest/lspci-vvv && grep -qx "Handle second" $inventory/latest.previous/lspci-vvv ||
+  fail "these are not the newest two"
+[ "$(ls $inventory/latest | tr '\n' ' ')" = "dmidecode lshw.json lspci-vvv sys-devices " ] || fail "a file is missing"
+[ "$(ls -A $inventory | wc -l)" = 2 ] || fail "there are more than two"
+[ "$(stat -c %a $inventory $inventory/latest $inventory/latest/lspci-vvv | tr '\n' ' ')" = "700 700 600 " ] ||
+  fail "others can read it"
+echo 'exit 1' > /usr/sbin/lshw
+systemctl start owlet-inventory || fail "a failing tool fails the unit"
+[ -s $inventory/latest/missing.txt ] || fail "it does not say what is missing"
+rm /usr/sbin/dmidecode /usr/sbin/lspci /usr/sbin/lshw /usr/sbin/find
+systemctl enable $timer
+dpkg --remove owlet
+[ -s $inventory/latest/lspci-vvv ] && [ -s $inventory/latest.previous/lspci-vvv ] || fail "a removal took an inventory"
+[ ! -L /etc/systemd/system/timers.target.wants/$timer ] || fail "a removal left the timer enabled"
+dpkg -i /packages/owlet_*amd64.deb
+[ -s $inventory/latest/lspci-vvv ] || fail "installing it again took the inventory"
+dpkg --purge owlet
+[ ! -e /var/lib/owlet ] || fail "a purge left the inventory"
+dpkg -i /packages/owlet_*amd64.deb
+enabled disabled
 
 # A loaded driver, as far as a container can imitate one.
 mount -t tmpfs none /proc/driver

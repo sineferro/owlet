@@ -171,7 +171,7 @@ func TestThePagesNameWhatIsThere(t *testing.T) {
 		}},
 		"target":  {regexp.MustCompile(`(?m)^make ([a-z-]+)`), func(name string) bool { return targets[name] }},
 		"command": {regexp.MustCompile(`(?m)^(?:\./)?(owlet [a-z]+)`), func(name string) bool { return commands[name] }},
-		"constant": {regexp.MustCompile(`(?m)^((?:command|mokka|state)\.[a-z]\w+)$`),
+		"constant": {regexp.MustCompile(`(?m)^((?:command|inventory|mokka|state)\.[a-z]\w+)$`),
 			func(name string) bool { return there[name] || strings.HasSuffix(name, ".yml") }},
 	}
 	all := pages(t)
@@ -194,7 +194,7 @@ func TestThePagesNameWhatIsThere(t *testing.T) {
 func bounds(t *testing.T) map[string]string {
 	t.Helper()
 	all := map[string]string{}
-	for _, name := range []string{"command", "mokka", "state"} {
+	for _, name := range []string{"command", "inventory", "mokka", "state"} {
 		files, err := filepath.Glob("internal/" + name + "/*.go")
 		if err != nil {
 			t.Fatal(err)
@@ -217,7 +217,8 @@ func bounds(t *testing.T) map[string]string {
 			says := strconv.FormatInt(n, 10)
 			switch {
 			case c.Type().String() == "time.Duration":
-				says = strings.NewReplacer("1m0s", "1 minute", "ms", " ms", "s", " s").Replace(time.Duration(n).String())
+				says = strings.NewReplacer("1m0s", "1 minute", "5m0s", "5 minutes", "ms", " ms", "s", " s").
+					Replace(time.Duration(n).String())
 			case strings.HasSuffix(id, "Room"):
 				says = strconv.FormatInt(n-1, 10) + " characters"
 			case n > 0 && n%(1<<20) == 0:

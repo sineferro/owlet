@@ -1,8 +1,9 @@
 # Bounds
 
-Owlet reads input from a simulator that may malfunction, and from files that the administrator of the machine wrote. This page
-lists the limits on that input, and how long owlet waits. Where a limit is a constant, the table names it as `package.name`, from
-the package of that name under `internal/`. [Security](security.md#threat-model) describes the threat model.
+Owlet reads input from a simulator that may malfunction, from files that the administrator of the machine wrote, and from the
+tools of an inventory. This page lists the limits on that input, and how long owlet waits. Where a limit is a constant, the table
+names it as `package.name`, from the package of that name under `internal/`. [Security](security.md#threat-model) describes the
+threat model.
 
 ## What the simulator sends
 
@@ -26,6 +27,17 @@ because that means that [nothing has changed](data-path.md#the-port).
 
 [The units](guides/install.md#the-units) have limits of their own: a start may take 30 seconds, and a failed unit is restarted
 after 10 seconds, without end.
+
+## The tools of an inventory
+
+| What | Limit | Constant | Beyond it |
+| --- | --- | --- | --- |
+| The output of `dmidecode`, `lspci` or `lshw` | 16 MiB, the most that roost reads | `inventory.maxOutput` | Owlet ends the tool and saves nothing of it |
+| The list of `/sys/devices` | 256 MiB, also from roost | `inventory.maxDevices` | The same |
+| How long a tool may take | 5 minutes | `command.toolTime` | The same |
+
+A tool that waits for a broken device may not end when it is told to. Owlet does not wait for it. What `dmidecode` or `lshw`
+writes on stderr has no limit but the time, because owlet keeps nothing of it.
 
 ## What NVML can show
 

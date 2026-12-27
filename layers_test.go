@@ -21,10 +21,11 @@ const module = "github.com/sineferro/owlet"
 var layers = map[string][]string{
 	"internal/state":     {},
 	"internal/mokka":     {"internal/state", "internal/yamlfile"},
+	"internal/inventory": {"os/exec"},
 	"internal/program":   {},
 	"internal/yamlfile":  {},
 	"internal/reference": {}, // only for tests
-	"internal/command":   {"internal/state", "internal/mokka", "internal/program"},
+	"internal/command":   {"internal/state", "internal/mokka", "internal/inventory", "internal/program"},
 	".":                  {"internal/command", "internal/program"},
 }
 
@@ -102,6 +103,8 @@ func TestCrossing(t *testing.T) {
 		{"internal/mokka", module + "/internal/reference", "internal/mokka may not import internal/reference"},
 		{"internal/new", module + "/internal/state", "internal/new is in no layer"},
 		{"internal/command", "net/http", "internal/command may not import net/http"},
+		{"internal/command", "os/exec", "internal/command may not import os/exec"},
+		{"internal/inventory", "os/exec", ""},
 		{"internal/command", "net", ""},
 		{"internal/state", "os", ""},
 	} {

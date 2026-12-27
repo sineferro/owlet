@@ -35,6 +35,9 @@ files > /tmp/before
 install /work/old/owlet[_-][0-9]*$amd64.$format /work/old/owlet-nvml*$amd64.$format
 old=$(version owlet)
 echo mine > /etc/owlet/gpus.yaml
+mkdir -p /var/lib/owlet/inventory/latest
+echo raw > /var/lib/owlet/inventory/latest/dmidecode
+echo mine > /var/lib/owlet/notes
 install /packages/owlet[_-][0-9]*$amd64.$format /packages/owlet-nvml*$amd64.$format
 [ "$(version owlet)" != "$old" ] || fail "the version is still $old"
 [ "$(cat /etc/owlet/gpus.yaml)" = mine ] || fail "an upgrade changed the user's gpus.yaml"
@@ -67,6 +70,11 @@ beside_a_driver
 remove owlet owlet-nvml
 [ "$(cat /etc/nvml-mock/config.yaml)" = "of the user" ] || fail "a removal took a file that is not owlet's"
 [ ! -e /run/owlet ] || fail "a removal left the state"
+[ "$(cat /var/lib/owlet/inventory/latest/dmidecode)" = raw ] || fail "a removal took the inventory"
+delete_inventories
+[ ! -e /var/lib/owlet/inventory ] || fail "the inventory is still there"
+[ "$(cat /var/lib/owlet/notes)" = mine ] || fail "a file beside the inventory is gone"
+rm -r /var/lib/owlet
 files > /tmp/after
 same /tmp/before /tmp/after || fail "something is left"
 

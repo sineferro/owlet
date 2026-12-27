@@ -19,6 +19,8 @@ The terms that owlet's docs, options and error messages use, in alphabetical ord
 **Host.** Not used here. In tyto and parliament it is the computer in a machine, which runs the guest's operating system. In
 flightpath it is a computer on a network. These docs call the computer that runs QEMU just that.
 
+**Inventory.** What a server's operating system lists about its hardware, as [`owlet inventory`](../guides/inventory.md) saves it.
+
 **Key.** The name of a value in tyto's model of a machine, such as `q:gpu0.temp0`. See
 [what tyto sends of a GPU](../guides/gpus.md#what-tyto-sends-of-a-gpu).
 
