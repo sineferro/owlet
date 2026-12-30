@@ -22,9 +22,10 @@ internal/state         a line of the port, the machine in memory, the state file
 `internal/inventory` stands apart: it runs the tools of `owlet inventory` and saves what they print, and uses neither the port nor
 the state.
 
-Three more packages stand beside these: `internal/program` is a command-line framework that owlet shares with other programs,
-`internal/yamlfile` reads configuration files, and `internal/reference` contains the tests that keep `docs/reference` in step with
-the code.
+What owlet shares with other programs comes from [libhootl](https://github.com/sineferro/libhootl): the frame of the command
+line (`program`), the reader of YAML files (`yamlfile`), the replacement of a file as a whole (`wholefile`), the lock on a
+directory (`dirlock`), and the start and end of a tool with all that it starts (`group`). The tests use its checks of the whole
+repository (`repocheck`) and of `docs/reference` (`reference`).
 
 ## Layers
 
@@ -36,12 +37,9 @@ first.
    and do not open the port.
 3. `internal/inventory` imports nothing from this module. It is the only package that starts other programs. `internal/command`
    gives it their time limit.
-4. `internal/program` handles exit codes, help, version, shell completion and the reference pages. `internal/yamlfile` reads
-   configuration files. These two and `internal/reference` import nothing from this module. They are copies of packages in other
-   projects, which are named in each copy, and a fix has to be made in all of them.
-5. `internal/command` opens the port and starts the views. It is the only package that reads the clock, with one exception:
-   `internal/program` lets a second signal end the program from one second after the first. No package uses the network.
-6. The root has `main.go` and the tests that cover the whole repository.
+4. `internal/command` opens the port and starts the views. It is the only package that reads the clock. No package uses the
+   network.
+5. The root has `main.go` and the tests that cover the whole repository.
 
 All packages are internal, so no other module can import them.
 

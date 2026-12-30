@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+#
 # The parts of run.sh that are specific to a deb.
 format=deb
 amd64=amd64

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sineferro/libhootl/clock"
 	"github.com/spf13/cobra"
 
 	"github.com/sineferro/owlet/internal/state"
@@ -66,19 +67,33 @@ func keep(ctx context.Context, open func() (io.ReadCloser, error), file string, 
 			return err
 		}
 		// If nobody has the other end of a virtio-serial port open, a read returns end-of-file at once instead of blocking.
-		select {
-		case <-ctx.Done():
+		if clock.Wait(ctx, clock.Real(), portTick) != nil {
 			return nil
-		case <-time.After(portTick):
 		}
 	}
 }
 
 // read reads the port once, until it ends or sends something that cannot be read.
 func read(ctx context.Context, open func() (io.ReadCloser, error), changed func(state.Machine) error) error {
-	in, err := open()
-	if err != nil {
-		return err
+	type opened struct {
+		in  io.ReadCloser
+		err error
+	}
+	port := make(chan opened, 1)
+	go func() {
+		in, err := open()
+		port <- opened{in, err}
+	}()
+	var in io.ReadCloser
+	// A named pipe, which can stand in for the port, opens only when somebody writes to it.
+	select {
+	case <-ctx.Done():
+		return os.ErrClosed
+	case got := <-port:
+		if got.err != nil {
+			return got.err
+		}
+		in = got.in
 	}
 	defer in.Close()
 	defer context.AfterFunc(ctx, func() { in.Close() })()

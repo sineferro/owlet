@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+#
 # Builds the deb, rpm and tar.gz packages for amd64 and arm64 into a directory, and replaces those that are there.
 # Usage: scripts/build-packages.sh DIRECTORY
 # VERSION defaults to the version from git, as in the program. NFPM names the nFPM command, as in the Makefile.

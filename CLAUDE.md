@@ -21,8 +21,9 @@ Read `docs/concepts.md` first, then `docs/architecture.md` and the package comme
   tools.
 - **Layers.** Imports go down only, and `layers_test.go` holds them to it. A new package gets its place there first.
   `docs/architecture.md` has the layers and what each may do.
-- **Copies.** `internal/program`, `internal/yamlfile` and `internal/reference` are copies: each says whose twin it is, and a mend
-  goes to all.
+- **libhootl has what is shared.** The frame of the command line, the YAML reader, the check of `docs/reference`, the lock on a
+  directory, files that are replaced as a whole and the running of a tool are
+  [libhootl](https://github.com/sineferro/libhootl)'s. A change to one of them is made there, not copied here.
 
 ## Data and licences (hard rules)
 
@@ -50,16 +51,16 @@ make test-packages  # after a change to packaging, with docker or nerdctl
 
 - Tight code: no slop, no API without a caller, no knob nothing sets.
 - Standard library first, then the de facto library for the job. A new module gets its line in `scripts/release-modules.txt`.
-- Only `internal/command` has a clock, the machine's, and its tests drive it by `testing/synctest`. The linter keeps it out of the
-  rest, and random numbers out of all. One exception: `internal/program` lets go of the signals a second after the first, so that
-  another one ends a clean-up that hangs, as a user expects.
+- Only `internal/command` reads the clock, the machine's, and its tests drive it by `testing/synctest`. The linter keeps it out
+  of the rest, and random numbers out of all.
 - The simulator may malfunction: what it sends is held to a limit, and `docs/bounds.md` lists each. A new one gets its line.
 - Exit codes are those of tyto: 0 to 5 mean the same in every command, and a command's own begin at 10. Each is in the command's
   help.
 - `docs/reference` is generated, but for the glossary: a member or an option says what it is where it is defined, and
   `make reference` writes it.
 - Comments are rare and say why, never how. Plain ASCII in code, comments and docs unless the character is test data. Lines at
-  most 130 columns (tab width 4). Every `.go` file starts with `// SPDX-License-Identifier: Apache-2.0`.
+  most 130 columns (tab width 4). Every Go file and script starts with the line
+  `SPDX-License-Identifier: Apache-2.0`.
 - The root holds `main.go` and the tests of the whole tree, and no other Go file.
 
 ## Test standards

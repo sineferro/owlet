@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"testing/iotest"
+
+	"github.com/sineferro/libhootl/files/wholefile"
 )
 
 // given returns what ReadPort makes of a port: each machine as JSON, and the error at the end.
@@ -125,7 +127,7 @@ func TestReadPortRefuses(t *testing.T) {
 func TestWrite(t *testing.T) {
 	defer syscall.Umask(syscall.Umask(0o077))
 	path := filepath.Join(t.TempDir(), "state.json")
-	os.WriteFile(filepath.Join(filepath.Dir(path), ".state.json.new"), []byte("of a writer that was killed"), 0o600)
+	os.WriteFile(wholefile.Temp(path), []byte("of a writer that was killed"), 0o600)
 	if err := (Machine{"a": "1"}).Write(path); err != nil {
 		t.Fatal(err)
 	}
@@ -161,6 +163,28 @@ func TestReplaceLeavesNothing(t *testing.T) {
 	}
 	if all, _ := os.ReadDir(dir); len(all) != 1 {
 		t.Error("it left", all)
+	}
+}
+
+// A limit on the size of files fails a write like a full disk does. What was there stays.
+func TestReplaceThatIsCutShort(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := Replace(path, []byte("1")); err != nil {
+		t.Fatal(err)
+	}
+	var before syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &before); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 4096, Max: before.Max}); err != nil {
+		t.Fatal(err)
+	}
+	err := Replace(path, make([]byte, 8192))
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &before); err != nil {
+		t.Fatal(err)
+	}
+	if now, _ := os.ReadFile(path); !errors.Is(err, syscall.EFBIG) || string(now) != "1" {
+		t.Errorf("%v, and the file has %d bytes", err, len(now))
 	}
 }
 

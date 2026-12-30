@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+#
 # Runs as root in a container of a distribution. It tests /packages, with older packages and packages named like a driver's in
 # /work. See scripts/test-packages.sh.
 set -eu

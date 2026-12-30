@@ -145,8 +145,6 @@ all supported distributions. The program does not use cgo, so a single build of 
 
 **A test enforces the layers, not a linter setting.** A package that is missing from its table makes the test fail.
 
-**`internal/program`, `internal/yamlfile` and `internal/reference` are copies.** They are too small to justify a dependency
-between projects. The same goes for the few lines in `internal/command/port.go` that wait for a port and notify systemd, which
-cuckoo also has.
+**What owlet shares with other programs is in [libhootl](https://github.com/sineferro/libhootl),** so that a mend is made once.
 
 **An update of Mokka gets a pull request of its own**, because the patches fit exactly one of its commits.

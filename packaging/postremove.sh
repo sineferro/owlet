@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
 # On removal, a deb passes a word and an rpm passes 0. An upgrade keeps /run/owlet, which is how postinstall recognizes one.
 # Nobody can take an old inventory again, so only the purge of a deb deletes them. An rpm has no such step.
 case "$1" in

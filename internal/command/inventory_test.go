@@ -14,7 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/sineferro/owlet/internal/program"
+	"github.com/sineferro/libhootl/cli/program"
 )
 
 // No test may run the command of New as root: it would list the computer that the tests run on.

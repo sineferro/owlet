@@ -9,13 +9,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/sineferro/owlet/internal/yamlfile"
+	"github.com/sineferro/libhootl/cli/yamlfile"
 )
 
 // maxGPUs is the most that Mokka's library supports. It silently ignores any more.
@@ -143,14 +142,9 @@ var errGPUs = errors.New("not a valid GPU file")
 
 // Load reads the GPU file.
 func Load(path string) (*GPUs, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
 	g := &GPUs{}
-	if err := yamlfile.Read(f, maxBytes, yamlfile.Head{Version: apiVersion, Kind: kind}, errGPUs, g); err != nil {
-		return nil, yamlfile.At(path, err)
+	if err := decoder.ReadFile(path, maxBytes, yamlfile.Head{Version: apiVersion, Kind: kind}, errGPUs, g); err != nil {
+		return nil, err
 	}
 	if err := g.check(); err != nil {
 		return nil, fmt.Errorf("%s: %w: %w", path, errGPUs, err)

@@ -13,8 +13,9 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"path/filepath"
 	"time"
+
+	"github.com/sineferro/libhootl/files/wholefile"
 )
 
 const format = 1
@@ -135,21 +136,12 @@ func (m Machine) Write(path string) error {
 	return Replace(path, append(b, '\n'))
 }
 
-// Replace replaces the file at path as a whole, readable for every user. Each path can have only one writer, because the
-// temporary file has a fixed name, so that the next run overwrites what a killed program left behind.
+// Replace replaces the file at path as a whole, readable for every user.
 func Replace(path string, data []byte) error {
-	f, err := os.Create(filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".new"))
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(data)
-	if err = errors.Join(err, f.Chmod(0o644), later(f, path), f.Close()); err == nil {
-		err = os.Rename(f.Name(), path)
-	}
-	if err != nil {
-		os.Remove(f.Name()) // it may be what filled the disk
-	}
-	return err
+	return wholefile.Replace(path, func(f *os.File) error {
+		_, err := f.Write(data)
+		return errors.Join(err, f.Chmod(0o644), later(f, path))
+	})
 }
 
 // later gives f a later modification time than the file at path. Some readers detect a change only by time and size, and two

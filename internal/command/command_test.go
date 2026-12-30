@@ -12,31 +12,53 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/owlet/internal/program"
+	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/testing/await"
+	"github.com/sineferro/libhootl/testing/isolate"
 )
 
-// systemd listens like systemd does. It returns a function that says what it has been told so far, without waiting.
-func systemd(t *testing.T) func() string {
-	socket := filepath.Join(t.TempDir(), "notify")
+// manager listens like systemd does.
+type manager struct{ c *net.UnixConn }
+
+func systemd(t *testing.T) manager {
+	socket := filepath.Join(isolate.SocketDir(t), "notify")
 	c, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: socket, Net: "unixgram"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { c.Close() })
 	t.Setenv("NOTIFY_SOCKET", socket)
-	return func() (all string) {
-		if _, err := c.WriteTo([]byte("."), c.LocalAddr()); err != nil {
+	return manager{c}
+}
+
+// heard returns what it has been told so far, and a dot. It does not wait.
+func (m manager) heard(t *testing.T) (all string) {
+	t.Helper()
+	if _, err := m.c.WriteTo([]byte("."), m.c.LocalAddr()); err != nil {
+		t.Fatal(err)
+	}
+	for !strings.HasSuffix(all, ".") {
+		b := make([]byte, 100)
+		n, err := m.c.Read(b)
+		if err != nil {
 			t.Fatal(err)
 		}
-		for !strings.HasSuffix(all, ".") {
-			b := make([]byte, 100)
-			n, err := c.Read(b)
-			if err != nil {
-				t.Fatal(err)
-			}
-			all += string(b[:n])
-		}
-		return all
+		all += string(b[:n])
+	}
+	return all
+}
+
+// ready waits until it is told that the program is ready.
+func (m manager) ready(t *testing.T) {
+	t.Helper()
+	told := make(chan string, 1)
+	go func() {
+		b := make([]byte, 100)
+		n, _ := m.c.Read(b)
+		told <- string(b[:n])
+	}()
+	if got := await.Within(t, told, "a word to systemd"); got != "READY=1" {
+		t.Fatalf("it says %q", got)
 	}
 }
 

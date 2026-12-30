@@ -14,9 +14,9 @@ concurrency:
   cancel-in-progress: true
 env:
   # The QEMU that tyto's own tests use. The runner's is too old for tyto.
-  QEMU_RELEASE: https://github.com/sineferro/qemu-build/releases/download/11.1.4-sineferro-1
-  QEMU_ARCHIVE: qemu-build-11.1.4-4706a1082965-linux-x86_64.tar.xz
-  QEMU_SHA256: 501879aac45ef40ff23505f373415eb47eea7df85c56d739f589931c8f3a5470
+  QEMU_RELEASE: https://github.com/sineferro/qemu-build/releases/download/11.2.0-sineferro-5
+  QEMU_ARCHIVE: qemu-build-11.2.0-a525ab0a6254-linux-x86_64.tar.xz
+  QEMU_SHA256: b7f8ee1be27d0082170a98fd6c3f14cec7a6bd15e43403c3eb2af169bbc668dd
 jobs:
   tyto:
     name: the released tyto

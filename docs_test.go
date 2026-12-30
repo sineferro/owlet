@@ -12,8 +12,6 @@ import (
 	"go/types"
 	"maps"
 	"os"
-	"os/exec"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -22,33 +20,22 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/testing/repocheck"
+
 	"github.com/sineferro/owlet/internal/command"
-	"github.com/sineferro/owlet/internal/program"
 )
 
 var (
-	link    = regexp.MustCompile(`\]\(([^)\s]+)\)`)
-	heading = regexp.MustCompile(`(?m)^#+ (.+)$`)
-	fenced  = regexp.MustCompile("(?ms)^```.*?^```$")
-	inline  = regexp.MustCompile("`[^`\n]*`")
-	dropped = regexp.MustCompile(`[^a-z0-9 _-]`)
+	fenced = regexp.MustCompile("(?ms)^```.*?^```$")
+	inline = regexp.MustCompile("`[^`\n]*`")
 )
-
-// tree returns every file that git tracks or would track.
-func tree(t *testing.T) []string {
-	t.Helper()
-	out, err := exec.CommandContext(t.Context(), "git", "ls-files", "--cached", "--others", "--exclude-standard").Output()
-	if err != nil {
-		t.Skip("not in a repository: ", err)
-	}
-	return strings.Fields(string(out))
-}
 
 // pages returns the text of every page.
 func pages(t *testing.T) map[string]string {
 	t.Helper()
 	all := map[string]string{}
-	for _, file := range tree(t) {
+	for _, file := range repocheck.Open(t, ".").Files() {
 		if !strings.HasSuffix(file, ".md") {
 			continue
 		}
@@ -64,33 +51,14 @@ func pages(t *testing.T) map[string]string {
 	return all
 }
 
-// anchors returns the names that GitHub gives to the headings of a page.
-func anchors(text string) (all []string) {
-	for _, h := range heading.FindAllStringSubmatch(fenced.ReplaceAllString(text, ""), -1) {
-		all = append(all, strings.ReplaceAll(dropped.ReplaceAllString(strings.ToLower(h[1]), ""), " ", "-"))
-	}
-	return all
-}
-
-func TestLinksLeadSomewhere(t *testing.T) {
-	all := pages(t)
-	for page, text := range all {
-		for _, m := range link.FindAllStringSubmatch(inline.ReplaceAllString(fenced.ReplaceAllString(text, ""), ""), -1) {
-			if strings.Contains(m[1], ":") {
-				continue
-			}
-			file, anchor, _ := strings.Cut(m[1], "#")
-			target := page
-			if file != "" {
-				target = path.Join(path.Dir(page), file)
-			}
-			if _, err := os.Stat(target); err != nil {
-				t.Errorf("%s: %v", page, err)
-			} else if anchor != "" && !slices.Contains(anchors(all[target]), anchor) {
-				t.Errorf("%s: %s has no heading %q", page, target, anchor)
-			}
-		}
-	}
+// Prose is wrapped so that a diff shows only the lines that changed. Generated pages are not.
+func TestThePages(t *testing.T) {
+	r := repocheck.Open(t, ".")
+	r.Links(t)
+	r.Reached(t)
+	r.Plain(t)
+	r.Wrapped(t, 130, "docs/reference/cli.md", "docs/reference/exit-codes.md", "docs/reference/gpus-file.md",
+		"docs/reference/state-format.md")
 }
 
 // code returns everything that a page shows as code, each piece on its own line.
@@ -104,7 +72,7 @@ func code(text string) string {
 func declared(t *testing.T) map[string]bool {
 	t.Helper()
 	all := map[string]bool{}
-	for _, file := range tree(t) {
+	for _, file := range repocheck.Open(t, ".").Files() {
 		if !strings.HasSuffix(file, ".go") {
 			continue
 		}
@@ -149,7 +117,7 @@ func TestThePagesNameWhatIsThere(t *testing.T) {
 	there := declared(t)
 	// The name of a file at the root has an extension. Any other path starts with a directory of the root.
 	dirs := map[string]bool{}
-	for _, file := range tree(t) {
+	for _, file := range repocheck.Open(t, ".").Files() {
 		if dir, _, below := strings.Cut(file, "/"); below {
 			dirs[dir] = true
 		}
@@ -194,19 +162,20 @@ func TestThePagesNameWhatIsThere(t *testing.T) {
 func bounds(t *testing.T) map[string]string {
 	t.Helper()
 	all := map[string]string{}
+	fset := token.NewFileSet()
+	// The checker can resolve only the import time, which is all that a limit uses. The errors come from the other imports.
+	conf := types.Config{Importer: onlyTime{importer.ForCompiler(fset, "source", nil)}, Error: func(error) {}}
 	for _, name := range []string{"command", "inventory", "mokka", "state"} {
 		files, err := filepath.Glob("internal/" + name + "/*.go")
 		if err != nil {
 			t.Fatal(err)
 		}
-		fset, parsed := token.NewFileSet(), []*ast.File{}
+		var parsed []*ast.File
 		for _, file := range files {
 			if f, err := parser.ParseFile(fset, file, nil, 0); err == nil && !strings.HasSuffix(file, "_test.go") {
 				parsed = append(parsed, f)
 			}
 		}
-		// The checker can resolve only the import time, which is all that a limit uses. The errors come from the other imports.
-		conf := types.Config{Importer: onlyTime{importer.ForCompiler(fset, "source", nil)}, Error: func(error) {}}
 		pkg, _ := conf.Check(name, fset, parsed, nil)
 		for _, id := range pkg.Scope().Names() {
 			c, ok := pkg.Scope().Lookup(id).(*types.Const)
@@ -253,20 +222,5 @@ func TestTheBoundsAreThoseOfTheCode(t *testing.T) {
 	}
 	if len(rows) < 10 {
 		t.Errorf("only %d limits", len(rows))
-	}
-}
-
-// Prose is wrapped so that a diff shows only the lines that changed. Tables cannot be wrapped, and generated pages are not.
-func TestThePagesArePlain(t *testing.T) {
-	for page, text := range pages(t) {
-		generated := path.Dir(page) == "docs/reference" && filepath.Base(page) != "glossary.md"
-		for i, line := range strings.Split(text, "\n") {
-			if len(line) > 130 && !generated && line[0] != '|' {
-				t.Errorf("%s:%d has %d columns", page, i+1, len(line))
-			}
-			if strings.ContainsFunc(line, func(r rune) bool { return r > '~' }) {
-				t.Errorf("%s:%d is not plain ASCII", page, i+1)
-			}
-		}
 	}
 }

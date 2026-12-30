@@ -278,6 +278,7 @@ func TestMokkasBlockAsItIs(t *testing.T) {
 	}
 }
 
+// If Mokka finds no list of links for a GPU, it shows all of them, and as up. So an empty list is there.
 func TestEightGPUsWithoutNVLink(t *testing.T) {
 	b, err := os.ReadFile(example)
 	if err != nil {
@@ -301,15 +302,6 @@ func TestEmptyKey(t *testing.T) {
 	want, _ := p.Files(state.Machine{})
 	if err != nil || string(got.Config) != string(want.Config) || string(got.Overrides) != string(want.Overrides) {
 		t.Errorf("%v\n%s\n%s", err, got.Config, got.Overrides)
-	}
-}
-
-// If Mokka finds no list of links for a GPU, it shows all of them, and as up.
-func TestNoLinks(t *testing.T) {
-	p := load(t)
-	p.Links = nil
-	if got, err := p.Files(state.Machine{}); err != nil || !strings.Contains(string(got.Config), `{"index":0,"links":[]}`) {
-		t.Errorf("%s, %v", got.Config, err)
 	}
 }
 

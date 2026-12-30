@@ -5,10 +5,10 @@ package command
 import (
 	"fmt"
 
+	"github.com/sineferro/libhootl/cli/program"
 	"github.com/spf13/cobra"
 
 	"github.com/sineferro/owlet/internal/mokka"
-	"github.com/sineferro/owlet/internal/program"
 )
 
 func mokkaCommand() *cobra.Command {

@@ -40,8 +40,8 @@ symbolic link.
 - **It still refuses a directory that holds anything else** than files with the names above and `missing.txt`. It knows an
   inventory only by these names. A directory of your own with nothing but such files counts as one, and is replaced.
 
-**Only one run at a time** can write into the same parent directory. A second one exits with code 4 at once, also if it is for
-another name.
+**Only one run at a time** can write into the same parent directory. A second one exits with code 4 after a second, also if it
+is for another name.
 
 ## When something is missing
 

@@ -31,9 +31,9 @@ to every change:
 - **Limits.** Everything that the simulator sends has a limit. List each one in [bounds](docs/bounds.md).
 - **Dependencies.** List every module that the program links in `scripts/release-modules.txt`.
 - **Time.** Only `internal/command` reads the clock, and its tests drive that with `testing/synctest`. The one exception is
-  `internal/program`, where a second signal ends the program from one second after the first. Tests wait on events, never on time.
-- **Form.** Plain ASCII, lines of at most 130 columns, and every `.go` file starts with `// SPDX-License-Identifier:
-  Apache-2.0`. `make reference` generates `docs/reference` from the code, except for the glossary.
+  `internal/inventory`, which hands the machine's clock to the lock that it waits for. Tests wait on events, never on time.
+- **Form.** Plain ASCII, lines of at most 130 columns, and every Go file and script starts with the line
+  `SPDX-License-Identifier: Apache-2.0`. `make reference` generates `docs/reference` from the code, except for the glossary.
 
 ## Checks
 

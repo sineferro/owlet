@@ -14,9 +14,6 @@ because of the NVML client.
 | `internal/inventory` | Runs the tools of `owlet inventory`, and saves what they print |
 | `internal/mokka` | Reads the GPU file, and turns a state into Mokka's files |
 | `internal/state` | Reads the lines of the port, and writes and watches the state file |
-| `internal/program` | A command-line framework that several projects share. A copy |
-| `internal/yamlfile` | Reads configuration files, and explains what is wrong with one. A copy |
-| `internal/reference` | For tests: keeps `docs/reference` in step with the code. A copy |
 
 ## Make targets
 
@@ -26,7 +23,6 @@ headers, both architectures, tests, the race detector, and the file modes in the
 | Target | What it does | Needs |
 | --- | --- | --- |
 | `make test-mokka` | Builds the patched library, and checks what a running program sees when the GPUs change. Run it after a change to `internal/mokka` or `third_party/mokka` | `patch`, a C compiler |
-| `make copies` | Compares the three copied packages with those in cuckoo. Run it after a change to one of them | A clone of cuckoo in `../cuckoo`, or elsewhere with `TWIN=DIRECTORY` |
 | `make test-packages` | Builds the packages, installs, upgrades and removes them in containers of six distributions, and tests the units in a container that runs systemd. Run it after a change to `packaging`. `IMAGES=debian:13` limits it to one distribution | Docker or nerdctl, on amd64 |
 
 ## Tests
@@ -42,7 +38,7 @@ headers, both architectures, tests, the race detector, and the file modes in the
   and `OWLET_MOKKA_LIBRARY` names the library. Without the library, `TestLibrary` is skipped. The package tests use this program
   too.
 - `OWLET_GPUS` names a GPU file for `TestGPUs`. `make test-mokka GPUS=FILE` sets it.
-- `FuzzReadPort`, `FuzzFiles` and `FuzzRead` run their seeds as ordinary tests. `make fuzz` fuzzes each for `FUZZTIME`, 30
+- `FuzzReadPort`, `FuzzFiles` and `FuzzDecoder` run their seeds as ordinary tests. `make fuzz` fuzzes each for `FUZZTIME`, 30
   seconds by default.
 
 ## Generated files
@@ -55,8 +51,8 @@ the diff before you commit it.
 
 `scripts/version.sh` prints the version: the first seven characters of the commit, preceded by the tag if the commit has one, and
 followed by `-dirty` if there are uncommitted changes. The build passes it to the linker, which sets `stamped` in
-`internal/program`. In an archive made by git there is no repository to ask, so the script reads `scripts/archived.txt`, which git
-fills in.
+the package `main`. In an archive made by git there is no repository to ask, so the script reads
+`scripts/archived.txt`, which git fills in.
 
 ## CI and releases
 
@@ -78,7 +74,7 @@ in `scripts/release-modules.txt`, so add a new dependency there.
 
 ## Other projects
 
-Three workflows check a change against the latest release of a project that owlet works with. They run on every pull request, on
+Two workflows check a change against the latest release of a project that owlet works with. They run on every pull request, on
 every push to `main` and by hand. They are advice: a change may need the other project to change too, so `full suite` does not
 include them and a release does not wait for them. If one fails, it shows what the next release of the other project must change.
 You can run their scripts with any source of that project, such as a clone next to this one:
@@ -86,7 +82,6 @@ You can run their scripts with any source of that project, such as a clone next 
 | Workflow | Script | What it does |
 | --- | --- | --- |
 | `tyto.yml` | `scripts/check-tyto.sh ../tyto` | Boots a small guest in tyto, and checks that the values of the machine and the removal of a part reach the state file and Mokka's files. The script's header lists what it needs |
-| `cuckoo.yml` | `scripts/check-copies.sh ../cuckoo` | Compares the three copied packages |
 | `roost.yml` | `scripts/check-roost.sh ../roost` | Has roost sanitize an inventory of invented hardware, and checks that it takes every file and leaves no identifier. It also runs with roost's main branch |
 
 ## Updating Mokka

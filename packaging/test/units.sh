@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+#
 # Runs as root in a container whose PID 1 is systemd, and tests /packages. A pipe replaces the port, because no udev is running.
 # See scripts/test-packages.sh.
 set -eu

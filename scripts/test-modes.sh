@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+#
 # Fails if the package owlet has a file that anyone but its owner can write, even if both the umask and the checkout allow the
 # group to write. NFPM names the nFPM command, as in the Makefile.
 set -euo pipefail

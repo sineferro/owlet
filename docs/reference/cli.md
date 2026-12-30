@@ -29,8 +29,8 @@ Available Commands:
   wait        Wait for tyto's port, and fail if there is none
 
 Flags:
-  -h, --help      help for owlet
-      --version   print the version of this build
+  -h, --help[=true|false]      help for owlet
+      --version[=true|false]   print the version of this build
 
 Use "owlet [command] --help" for more information about a command.
 ```
@@ -55,7 +55,7 @@ Available Commands:
   zsh         Generate the autocompletion script for zsh
 
 Flags:
-  -h, --help   help for completion
+  -h, --help[=true|false]   help for completion
 
 Use "owlet completion [command] --help" for more information about a command.
 ```
@@ -74,7 +74,7 @@ Usage:
   owlet completion bash [flags]
 
 Flags:
-  -h, --help   help for bash
+  -h, --help[=true|false]   help for bash
 ```
 
 ## `owlet completion fish`
@@ -91,7 +91,7 @@ Usage:
   owlet completion fish [flags]
 
 Flags:
-  -h, --help   help for fish
+  -h, --help[=true|false]   help for fish
 ```
 
 ## `owlet completion zsh`
@@ -108,7 +108,7 @@ Usage:
   owlet completion zsh [flags]
 
 Flags:
-  -h, --help   help for zsh
+  -h, --help[=true|false]   help for zsh
 ```
 
 ## `owlet follow`
@@ -134,9 +134,9 @@ Usage:
   owlet follow [flags]
 
 Flags:
-  -h, --help           help for follow
-      --port string    the port on which tyto sends the state (default "/dev/virtio-ports/tyto.state")
-      --state string   the file to write the state to. Its directory must exist (default "/run/owlet/state.json")
+  -h, --help[=true|false]   help for follow
+      --port string         the port on which tyto sends the state (default "/dev/virtio-ports/tyto.state")
+      --state string        the file to write the state to. Its directory must exist (default "/run/owlet/state.json")
 ```
 
 ## `owlet inventory`
@@ -173,9 +173,9 @@ Usage:
   owlet inventory --out DIR [flags]
 
 Flags:
-  -h, --help         help for inventory
-      --out string   the directory to write, which must be empty or not exist; required
-      --rotate       replace an earlier inventory in that directory, and keep it as DIR.previous, but never in place of the last whole one
+  -h, --help[=true|false]     help for inventory
+      --out string            the directory to write, which must be empty or not exist; required
+      --rotate[=true|false]   replace an earlier inventory in that directory, and keep it as DIR.previous, but never in place of the last whole one
 ```
 
 ## `owlet mokka`
@@ -201,10 +201,10 @@ Usage:
   owlet mokka [flags]
 
 Flags:
-      --dir string     the directory for Mokka's files, which must exist (default "/run/owlet/mokka")
-      --gpus string    the file that describes the GPUs (default "/etc/owlet/gpus.yaml")
-  -h, --help           help for mokka
-      --state string   the file to read the state from. Its directory must exist (default "/run/owlet/state.json")
+      --dir string          the directory for Mokka's files, which must exist (default "/run/owlet/mokka")
+      --gpus string         the file that describes the GPUs (default "/etc/owlet/gpus.yaml")
+  -h, --help[=true|false]   help for mokka
+      --state string        the file to read the state from. Its directory must exist (default "/run/owlet/state.json")
 ```
 
 ## `owlet version`
@@ -221,7 +221,7 @@ Usage:
   owlet version [flags]
 
 Flags:
-  -h, --help   help for version
+  -h, --help[=true|false]   help for version
 ```
 
 ## `owlet wait`
@@ -241,6 +241,6 @@ Usage:
   owlet wait [flags]
 
 Flags:
-  -h, --help          help for wait
-      --port string   the port on which tyto sends the state (default "/dev/virtio-ports/tyto.state")
+  -h, --help[=true|false]   help for wait
+      --port string         the port on which tyto sends the state (default "/dev/virtio-ports/tyto.state")
 ```

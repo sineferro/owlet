@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+#
 # The parts of run.sh that are specific to an rpm.
 format=rpm
 amd64=x86_64

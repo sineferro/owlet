@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/sineferro/libhootl/cli/program"
 	"github.com/spf13/cobra"
 
 	"github.com/sineferro/owlet/internal/inventory"
-	"github.com/sineferro/owlet/internal/program"
 )
 
 const (

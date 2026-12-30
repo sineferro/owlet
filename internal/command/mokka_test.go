@@ -10,6 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/testing/await"
 )
 
 func TestMokka(t *testing.T) {
@@ -32,7 +35,7 @@ func TestMokka(t *testing.T) {
 	}
 
 	os.WriteFile(file, []byte(`{"gpu0.health":"ok"}`), 0o600)
-	heard := systemd(t)
+	manager := systemd(t)
 	// It is already told to stop, so it ends as soon as it has written the first state.
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -42,12 +45,30 @@ func TestMokka(t *testing.T) {
 		!strings.Contains(says.String(), "\nowlet: gpu0's PCI address is not known") {
 		t.Errorf("it gave %d, %s", got, &says)
 	}
-	if got := heard(); got != "READY=1." {
+	if got := manager.heard(t); got != "READY=1." {
 		t.Errorf("it says %q", got)
 	}
 	for _, name := range []string{"config.yaml", "overrides.yaml"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Error("it is ready, and", err)
 		}
+	}
+}
+
+// owlet follow may be gone for good, and its directory with it. mokka would never see another state.
+func TestMokkaEndsWithTheDirectoryOfTheState(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "run")
+	os.Mkdir(dir, 0o700)
+	file := filepath.Join(dir, "state.json")
+	os.WriteFile(file, []byte("{}"), 0o600)
+	manager := systemd(t)
+	args := []string{"mokka", "--gpus", "../mokka/testdata/gpus.yaml", "--state", file, "--dir", t.TempDir()}
+	var says bytes.Buffer
+	code := make(chan program.Code, 1)
+	go func() { code <- run(t.Context(), args, io.Discard, &says) }()
+	manager.ready(t)
+	os.RemoveAll(dir)
+	if got := await.Within(t, code, "the end of mokka"); got != 2 || !strings.Contains(says.String(), dir+": the directory") {
+		t.Errorf("%d, %s", got, &says)
 	}
 }

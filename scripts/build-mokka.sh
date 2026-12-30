@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+#
 # Builds Mokka's library from source, at the commit that go.mod names and with the checksum in go.sum, with the patches in
 # third_party/mokka. Usage: scripts/build-mokka.sh DIRECTORY [test]. The directory gets the library, under its real name and as
 # libnvidia-ml.so.1, and the licenses of everything in it. With test, it also runs the patches' own tests.
