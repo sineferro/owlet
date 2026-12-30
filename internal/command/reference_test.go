@@ -5,8 +5,8 @@ package command
 import (
 	"testing"
 
-	"github.com/sineferro/owlet/internal/program"
-	"github.com/sineferro/owlet/internal/reference"
+	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/testing/reference"
 )
 
 func TestReference(t *testing.T) {
@@ -15,6 +15,6 @@ func TestReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	for file, text := range pages {
-		reference.Is(t, file, text)
+		reference.Matches(t, file, text)
 	}
 }

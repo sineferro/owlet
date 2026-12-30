@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/sineferro/libhootl/testing/await"
 )
 
 // serial is what no message may hold: the stand-ins print it.
@@ -49,6 +51,17 @@ func (s server) fifo(t *testing.T, name string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// ended returns a channel for the end of all processes that have the pipe "alive" open.
+func (s server) ended(t *testing.T) <-chan error {
+	t.Helper()
+	alive, ended := s.fifo(t, "alive"), make(chan error, 1)
+	go func() {
+		_, err := os.ReadFile(alive)
+		ended <- err
+	}()
+	return ended
 }
 
 // settings are for the result "host", with warnings that go to said, and no time limit.
@@ -118,6 +131,8 @@ func TestTheNamesAndCommands(t *testing.T) {
 func TestAToolThatFailsDoesNotStopTheOthers(t *testing.T) {
 	for _, c := range []struct{ name, does, says string }{
 		{"missing", "", "lshw is not in "},
+		{"not executable", "", "lshw is not in "},
+		{"for another computer", "", "lshw could not be started: exec format error\n"},
 		{"failing", "echo " + serial + "; echo " + serial + " >&2; exit 1", "lshw ended with exit status 1"},
 		{"killed", "echo " + serial + "; kill -KILL $$", "lshw ended with signal: killed"},
 		{"silent", "echo " + serial + " >&2", "lshw listed nothing"},
@@ -127,8 +142,14 @@ func TestAToolThatFailsDoesNotStopTheOthers(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			s := newServer(t)
 			s.tool(t, "lshw", c.does)
-			if c.does == "" {
-				os.Remove(filepath.Join(s.bin, "lshw"))
+			lshw := filepath.Join(s.bin, "lshw")
+			switch c.name {
+			case "missing":
+				os.Remove(lshw)
+			case "not executable":
+				os.Chmod(lshw, 0o600)
+			case "for another computer":
+				os.WriteFile(lshw, []byte("\x7fELF"), 0o700)
 			}
 			var said strings.Builder
 			if err := Take(t.Context(), s.settings(&said)); !errors.Is(err, ErrSome) || strings.Contains(err.Error(), serial) {
@@ -264,14 +285,9 @@ func TestAToolThatHangs(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newServer(t)
-			started, alive := s.fifo(t, "started"), s.fifo(t, "alive")
+			started, ended := s.fifo(t, "started"), s.ended(t)
 			s.fifo(t, "never")
 			s.tool(t, "lspci", `exec 9> "$aside/alive"; echo `+serial+"; "+hangs)
-			gone := make(chan error, 1)
-			go func() {
-				_, err := os.ReadFile(alive) // ends when no process has it open
-				gone <- err
-			}()
 			var said strings.Builder
 			set := s.settings(&said)
 			set.Limit = until(started)
@@ -281,7 +297,7 @@ func TestAToolThatHangs(t *testing.T) {
 			if said.String() != "no lspci-vvv: lspci did not end in time\n" {
 				t.Errorf("it said %q", said.String())
 			}
-			if err := <-gone; err != nil {
+			if err := await.Within(t, ended, "the end of all that the tool started"); err != nil {
 				t.Error(err)
 			}
 			want := whole("host")
@@ -329,14 +345,9 @@ func TestNothingOfAToolIsLeft(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := newServer(t)
-			alive := s.fifo(t, "alive")
+			ended := s.ended(t)
 			s.fifo(t, "never")
 			s.tool(t, "lspci", `exec 9> "$aside/alive"; `+c.does)
-			gone := make(chan error, 1)
-			go func() {
-				_, err := os.ReadFile(alive) // ends when no process has it open
-				gone <- err
-			}()
 			var said strings.Builder
 			if err := Take(t.Context(), s.settings(&said)); errors.Is(err, ErrSome) != (c.says != "") {
 				t.Error(err)
@@ -344,7 +355,7 @@ func TestNothingOfAToolIsLeft(t *testing.T) {
 			if said.String() != c.says {
 				t.Errorf("it said %q", said.String())
 			}
-			if err := <-gone; err != nil {
+			if err := await.Within(t, ended, "the end of all that the tool started"); err != nil {
 				t.Error(err)
 			}
 		})
@@ -622,8 +633,9 @@ func TestAFileThatCannotBeWritten(t *testing.T) {
 
 func TestARunThatIsKilled(t *testing.T) {
 	s := newServer(t)
-	started, never := s.fifo(t, "started"), s.fifo(t, "never")
-	s.tool(t, "find", `echo x; echo started > "$aside/started"; read x < "$aside/never"`)
+	started, ended := s.fifo(t, "started"), s.ended(t)
+	s.fifo(t, "never")
+	s.tool(t, "find", `exec 9> "$aside/alive"; echo x; echo started > "$aside/started"; read x < "$aside/never"`)
 	cmd, _ := startChild(t, s)
 	os.ReadFile(started)
 	s.tool(t, "find", "echo find "+serial)
@@ -640,6 +652,9 @@ func TestARunThatIsKilled(t *testing.T) {
 
 	cmd.Process.Kill()
 	cmd.Wait()
+	if err := await.Within(t, ended, "the end of the tool of a killed run"); err != nil {
+		t.Error(err)
+	}
 	if left := unfinished(t, s); len(left) != 1 || len(contents(t, s.out)) != 5 {
 		t.Errorf("a killed run left %q", left)
 	}
@@ -647,7 +662,22 @@ func TestARunThatIsKilled(t *testing.T) {
 		t.Error(err)
 	}
 	same(t, s.out, whole("host"))
-	os.WriteFile(never, nil, 0) // lets the stand-in go, which outlived the run
+}
+
+// Only a directory of a killed run for the same result is removed.
+func TestWhatOnlyLooksLikeAKilledRun(t *testing.T) {
+	s := newServer(t)
+	for _, dir := range []string{".host.unfinished-1", ".other.unfinished-1", ".host"} {
+		os.Mkdir(filepath.Join(s.out, dir), 0o700)
+	}
+	os.WriteFile(filepath.Join(s.out, ".host.unfinished-2"), []byte("a file"), 0o600)
+	var said strings.Builder
+	if err := Take(t.Context(), s.settings(&said)); err != nil {
+		t.Error(err)
+	}
+	want := whole("host")
+	want[".other.unfinished-1/"], want[".host/"], want[".host.unfinished-2"] = "", "", "a file"
+	same(t, s.out, want)
 }
 
 // What another program puts there while a run is at work is not written over.
@@ -656,6 +686,11 @@ func TestAResultThatAppearsMeanwhile(t *testing.T) {
 	s.tool(t, "find", `echo x; mkdir "$out/host"; echo mine > "$out/host/notes"`)
 	var said strings.Builder
 	if err := Take(t.Context(), s.settings(&said)); !errors.Is(err, ErrTaken) {
+		t.Error(err)
+	}
+	same(t, s.out, map[string]string{"host/": "", "host/notes": "mine\n"})
+	// The same at the very last moment.
+	if err := place(s.bin, filepath.Join(s.out, "host")); !errors.Is(err, ErrTaken) {
 		t.Error(err)
 	}
 	same(t, s.out, map[string]string{"host/": "", "host/notes": "mine\n"})

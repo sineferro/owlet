@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+#
 # Tests the packages for this computer's architecture in containers of the supported distributions: it installs and upgrades them,
 # checks that a program sees the GPUs, tries them beside a driver, and removes them. Then it tests the units in a container with
 # systemd.

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+#
 # Prints the licenses and notices of everything that a program of this module is built from: its own, those of the modules that it
 # uses, and that of Go. Usage: scripts/licenses.sh PACKAGE, in the directory of its module.
 set -euo pipefail

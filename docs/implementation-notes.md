@@ -31,14 +31,11 @@ fragment, which may still be valid JSON. The split function in `ReadPort` drops 
 **Guarantee.** A reader of the state file, `config.yaml` or `overrides.yaml` gets either the old version or the new one, never a
 mix, and can tell that the file has changed.
 
-**How.** `state.Replace` writes a new file next to the old one, gives it a later modification time, and renames it. It does not
-sync, because the files are in memory and never outlive the machine.
+**How.** `state.Replace` writes a new file next to the old one, gives it a later modification time, and renames it. The package
+`wholefile` of libhootl does this, and removes what a killed program left behind.
 
 **Trap.** Mokka's library detects a change by time and size. Two versions written within one tick of the kernel's clock have the
 same time, and "36" is as long as "37". So `Replace` sets the time itself if the clock has not moved on.
-
-**Trap.** The temporary file has a fixed name, so that the next run overwrites what a killed program left behind. That is why each
-path can have only one writer.
 
 ## Watching the state file
 
@@ -98,8 +95,8 @@ start may take. [The boot itself does not wait](design-decisions.md#the-packages
 **Guarantee.** A program reports the commit that it was built from, preceded by the tag if the commit has one.
 
 **How.** `scripts/version.sh` asks git, or reads `scripts/archived.txt`, which git fills in when it creates an archive. The build
-passes the result to the linker, which sets `stamped` in `internal/program`. Without it, the program reports the version that Go
-recorded.
+passes the result to the linker, which sets `stamped` in the package `main`. Without it, the program
+reports the version that Go recorded.
 
 **Trap.** With `-trimpath`, Go does not record `-ldflags` in the program, and the linker silently ignores a variable name that
 does not exist. So `scripts/check-release-binary.sh` looks for the version in the finished program.

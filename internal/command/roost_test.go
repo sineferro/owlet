@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/owlet/internal/program"
+	"github.com/sineferro/libhootl/cli/program"
 )
 
 // listings are what the tools print of a server that does not exist. roost must hide each of hidden, and keep each of kept: it

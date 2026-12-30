@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+
+	"github.com/sineferro/libhootl/files/dirlock"
 )
 
 // tool is a program, and the file for what it prints.
@@ -189,20 +191,12 @@ func own(info fs.FileInfo) bool {
 
 // locked locks the directory that results are in, until it is closed. One lock for a whole run keeps another from removing what
 // this one works on, and from moving a result at the same moment. It leaves no file behind.
-func locked(parent string) (*os.File, error) {
-	f, err := os.Open(parent)
-	if err != nil {
-		return nil, err
-	}
-	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
-	if err == nil {
-		return f, nil
-	}
-	f.Close()
-	if errors.Is(err, syscall.EWOULDBLOCK) {
+func locked(parent string) (*dirlock.Held, error) {
+	held, err := dirlock.Lock(parent)
+	if errors.Is(err, dirlock.ErrHeld) {
 		return nil, fmt.Errorf("%s: %w", parent, ErrBusy)
 	}
-	return nil, os.NewSyscallError("flock", err)
+	return held, err
 }
 
 // create makes a file that only its owner can read, whatever the umask.

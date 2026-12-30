@@ -27,9 +27,7 @@ description: Use when changing owlet's Go code, tests, generated references, pac
 - A unit, a script or a file of a package: `packaging/`, the lists `packaging/test/deb.txt` and `packaging/test/rpm.txt`,
   `docs/guides/install.md`, and `make test-packages`.
 - A dependency: `scripts/release-modules.txt`, and `NOTICE` if code was taken.
-- `internal/program`, `internal/yamlfile`, `internal/reference`, or the waiting in `internal/command/port.go`: these are copies,
-  and their comments say whose twin they are. Say in the pull request that the twin has to change too. `make copies` compares
-  them.
+- The command line's frame, the YAML reader, the check of `docs/reference` or the directory lock: libhootl, in its repository.
 
 ## Patches to Mokka
 

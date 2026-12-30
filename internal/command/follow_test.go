@@ -16,7 +16,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/sineferro/owlet/internal/program"
+	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/testing/await"
 )
 
 func TestFollow(t *testing.T) {
@@ -30,25 +31,49 @@ func TestFollow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer in.Close()
-	heard := systemd(t)
+	manager := systemd(t)
 	args := []string{"follow", "--port", port, "--state", file}
 	io.WriteString(in, whole+`{"format":2}`+"\n")
 	if got := run(t.Context(), args, io.Discard, t.Output()); got != unreadable {
 		t.Error("another format gives", got)
 	}
-	if got := heard(); got != "READY=1." {
+	if got := manager.heard(t); got != "READY=1." {
 		t.Errorf("it says %q", got)
 	}
 	if b, err := os.ReadFile(file); string(b) != "{\"a\":\"1\"}\n" {
 		t.Errorf("the file has %q, %v", b, err)
 	}
 
+	// It is told to stop while it reads a port that says nothing more.
 	ctx, cancel := context.WithCancel(t.Context())
-	code := make(chan program.Code)
+	defer cancel()
+	io.WriteString(in, whole)
+	code := make(chan program.Code, 1)
 	go func() { code <- run(ctx, args, io.Discard, t.Output()) }()
+	manager.ready(t)
 	cancel()
-	if got := <-code; got != 0 {
+	if got := await.Within(t, code, "the end of follow"); got != 0 {
 		t.Error("it was told to stop, and gave", got)
+	}
+}
+
+// A named pipe, which can stand in for the port, opens only when somebody writes to it.
+func TestFollowStopsWhileThePortDoesNotOpen(t *testing.T) {
+	port := filepath.Join(t.TempDir(), "port")
+	if err := syscall.Mkfifo(port, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	args := []string{"follow", "--port", port, "--state", filepath.Join(t.TempDir(), "state.json")}
+	code := make(chan program.Code, 1)
+	go func() { code <- run(ctx, args, io.Discard, t.Output()) }()
+	if got := await.Within(t, code, "the end of follow"); got != 0 {
+		t.Error("it was told to stop, and gave", got)
+	}
+	// This lets go whatever still waits.
+	if w, err := os.OpenFile(port, os.O_RDWR, 0); err == nil {
+		w.Close()
 	}
 }
 

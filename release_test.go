@@ -15,7 +15,7 @@ func TestReleaseBinary(t *testing.T) {
 	const version = "v0.0.0-0a1b2c3"
 	bin := filepath.Join(t.TempDir(), "owlet")
 	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath",
-		"-ldflags", "-X "+module+"/internal/program.stamped="+version, "-o", bin, ".")
+		"-ldflags", "-X main.stamped="+version, "-o", bin, ".")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0", "GOFLAGS=-mod=readonly", "GOWORK=off")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)

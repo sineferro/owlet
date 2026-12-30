@@ -26,7 +26,7 @@ ARG ARCH
 # Copy the whole repository, because the version comes from git.
 COPY . .
 RUN CGO_ENABLED=0 GOARCH=$ARCH go build -o /out/owlet \
-  -ldflags "-X github.com/sineferro/owlet/internal/program.stamped=$(scripts/version.sh)" . \
+  -ldflags "-X main.stamped=$(scripts/version.sh)" . \
   && scripts/licenses.sh . > /out/owlet.licenses
 
 FROM scratch AS built

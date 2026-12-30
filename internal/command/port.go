@@ -13,9 +13,9 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/clock"
 	"github.com/spf13/cobra"
-
-	"github.com/sineferro/owlet/internal/program"
 )
 
 const (
@@ -61,8 +61,6 @@ func portFlag(cmd *cobra.Command, port *string) {
 	cmd.Flags().StringVar(port, "port", statePort, "the port on which tyto sends the state")
 }
 
-// waitPort, hasSerial and ready, and the constants that they use, are copied from cuckoo, because they are too small to justify a
-// dependency. Make any fix in both projects.
 func waitPort(ctx context.Context, port, devices string) error {
 	ctx, cancel := context.WithTimeout(ctx, portWait)
 	defer cancel()
@@ -71,10 +69,8 @@ func waitPort(ctx context.Context, port, devices string) error {
 		if !errors.Is(err, fs.ErrNotExist) || !hasSerial(devices) {
 			return err
 		}
-		select {
-		case <-ctx.Done():
+		if clock.Wait(ctx, clock.Real(), portTick) != nil {
 			return err
-		case <-time.After(portTick):
 		}
 	}
 }

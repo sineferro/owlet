@@ -12,9 +12,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"syscall"
 
-	"golang.org/x/sys/unix"
+	"github.com/sineferro/libhootl/process/group"
 )
 
 // save runs a tool and saves what it prints. If that is not all, why says so. The error is of this program's own files, or that
@@ -63,9 +62,7 @@ func (s Settings) run(ctx context.Context, t tool, to *os.File) (whole bool, why
 	if t.heed {
 		cmd.Stderr = stderr
 	}
-	// A group of its own, so that the signal for this program is not also the tool's, and all that it starts can be ended.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	err = cmd.Start()
+	g, err := group.Start(cmd, group.Killed)
 	w.Close()
 	stderr.Close()
 	if err != nil {
@@ -74,7 +71,7 @@ func (s Settings) run(ctx context.Context, t tool, to *os.File) (whole bool, why
 		}
 		return false, fmt.Sprintf("%s could not be started: %v", t.name, err), nil
 	}
-	copied, exited, warned := make(chan struct{}), make(chan struct{}), make(chan bool, 1)
+	copied, warned := make(chan struct{}), make(chan bool, 1)
 	var n int64
 	go func() {
 		n, err = io.Copy(to, io.LimitReader(r, t.most+1))
@@ -84,11 +81,9 @@ func (s Settings) run(ctx context.Context, t tool, to *os.File) (whole bool, why
 		n, _ := io.Copy(io.Discard, warnings)
 		warned <- n > 0
 	}()
-	kill := func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	// A tool that waits for a broken device cannot be killed before that answers. So nothing here waits for it to be gone.
 	giveUp := func(why string, err error) (bool, string, error) {
-		kill()
-		go func() { _ = cmd.Wait() }()
+		g.Kill()
 		return false, t.name + why, err
 	}
 	const late = " did not end in time"
@@ -103,19 +98,12 @@ func (s Settings) run(ctx context.Context, t tool, to *os.File) (whole bool, why
 	if err != nil || n > t.most {
 		return giveUp(fmt.Sprintf(" printed more than %d MiB", t.most>>20), err)
 	}
-	go func() {
-		// Without reaping it: until then no other group can have its number, and what it left behind can be ended safely.
-		for unix.Waitid(unix.P_PID, cmd.Process.Pid, nil, unix.WEXITED|unix.WNOWAIT, nil) == unix.EINTR {
-		}
-		close(exited)
-	}()
 	select {
-	case <-exited:
-		kill()
+	case <-g.Done():
 	case <-ctx.Done():
 		return giveUp(late, nil)
 	}
-	err = cmd.Wait()
+	err = g.Wait()
 	if err != nil {
 		return t.gaps && cmd.ProcessState.ExitCode() == 1, fmt.Sprintf("%s ended with %v", t.name, err), nil
 	}

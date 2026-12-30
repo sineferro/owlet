@@ -1,5 +1,14 @@
 # owlet
 
+<img src="docs/owlet.svg" alt="" width="150" align="right">
+
+[![unit tests][tests badge]][tests] [![release][release badge]][releases]
+
+[tests badge]: https://github.com/sineferro/owlet/actions/workflows/unit.yml/badge.svg?branch=main
+[tests]: https://github.com/sineferro/owlet/actions/workflows/unit.yml?query=branch%3Amain
+[release badge]: https://img.shields.io/github/v/release/sineferro/owlet
+[releases]: https://github.com/sineferro/owlet/releases
+
 Owlet is the host agent of a simulated server. It runs in the server's virtual machine, reads the live state of the machine from
 the simulator, and keeps it in a file that any program can read. Its first use is GPUs: it shows them to any program that uses
 NVIDIA's NVML library.

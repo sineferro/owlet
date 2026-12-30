@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
 # Prints the version of the source tree that it runs in, for a build to stamp into the program: the first seven characters of the
 # commit, preceded by the tag if the commit has one, and followed by -dirty if a file was changed or added. An archive made by git
 # has no repository, so the script reads scripts/archived.txt, which git fills in. If neither gives a version, the script fails:

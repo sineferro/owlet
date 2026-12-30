@@ -28,4 +28,4 @@
 | `links[].widthKey` | text | The key of the number of lanes that the link has now. At 0 the link is down. Required. |
 | `links[].remoteDeviceType` | text | The kind of device at the other end, in Mokka's words, such as switch. |
 | `links[].remotePCIAddress` | text | The PCI address of that device. |
-| `mokka` | object | Everything else about the GPUs, in the format of Mokka's config.yaml. Its version and system.driver_version are required. Facts that come from the state must not be here. |
+| `mokka` | any value | Everything else about the GPUs, in the format of Mokka's config.yaml. Its version and system.driver_version are required. Facts that come from the state must not be here. |

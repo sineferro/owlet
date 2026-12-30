@@ -14,14 +14,14 @@ TESTFLAGS   = $(if $(COUNT),-count=$(COUNT))
 STAMP      = $(shell scripts/version.sh 2>/dev/null)
 
 .PHONY: all build test race fuzz fmt lint cross spdx reference check mokka test-mokka dist packages test-packages test-modes \
-	copies clean help
+	clean help
 
 all: build
 
 ## build: build every package, and the program as ./owlet, without cgo, so that it runs on every distribution
 build:
 	CGO_ENABLED=0 $(GO) build ./...
-	CGO_ENABLED=0 $(GO) build -ldflags '-X github.com/sineferro/owlet/internal/program.stamped=$(STAMP)' -o ./owlet .
+	CGO_ENABLED=0 $(GO) build -ldflags '-X main.stamped=$(STAMP)' -o ./owlet .
 
 ## test: run every test
 test:
@@ -56,9 +56,9 @@ lint:
 cross:
 	@set -e; for arch in $(CROSS_ARCH); do echo "cross: linux/$$arch"; GOOS=linux GOARCH=$$arch CGO_ENABLED=0 $(GO) build ./...; done
 
-## spdx: check that every .go file has its SPDX line
+## spdx: check that every source file names its license
 spdx:
-	scripts/check-spdx.sh
+	$(GO) test -run '^TestEveryFileNamesItsLicense$$' .
 
 ## reference: generate docs/reference from the code. The tests fail if it is out of date
 reference:
@@ -66,13 +66,6 @@ reference:
 
 ## check: run every check that needs neither a container nor the library
 check: build lint cross spdx test race test-modes
-
-# A clone of cuckoo, which shares some packages with owlet.
-TWIN = ../cuckoo
-
-## copies: compare the packages that owlet shares with cuckoo. For a clone elsewhere: make copies TWIN=DIRECTORY
-copies:
-	scripts/check-copies.sh $(TWIN)
 
 ## mokka: build Mokka's library into local/mokka
 mokka:

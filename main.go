@@ -7,8 +7,12 @@ package main
 import (
 	"os"
 
+	"github.com/sineferro/libhootl/cli/program"
+
 	"github.com/sineferro/owlet/internal/command"
-	"github.com/sineferro/owlet/internal/program"
 )
 
-func main() { os.Exit(program.Main(command.New())) }
+// stamped is the version, set by the linker: go build -ldflags "-X main.stamped=..."
+var stamped string
+
+func main() { os.Exit(program.Main(command.New(), stamped)) }

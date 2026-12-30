@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// flightpath, owlet and cuckoo each have a copy of this package, because it is too small to justify a dependency. Make any fix in
-// all of them. Only this file differs: owlet uses JSON tags and the same decoder as Mokka.
-
-package yamlfile
+package mokka
 
 import (
 	"encoding/json"
 	"reflect"
 
+	"github.com/sineferro/libhootl/cli/yamlfile"
 	yamlv3 "go.yaml.in/yaml/v3"
 	"sigs.k8s.io/yaml" // the one that Mokka uses, so that both understand a file in the same way
 )
 
-const tag = "json" // on the fields of the structs
+// decoder reads the GPU file by the tags of JSON.
+var decoder = yamlfile.Decoder{Tag: "json", Decode: decode, AsItIs: asItIs, Rewrites: otherwise}
 
 // asItIs reports whether a type takes any value undecoded, for other code to read.
 func asItIs(t reflect.Type) bool { return t == reflect.TypeFor[json.RawMessage]() }
@@ -21,7 +20,7 @@ func asItIs(t reflect.Type) bool { return t == reflect.TypeFor[json.RawMessage](
 // otherwise reports whether decode would turn a text into something else. It would rewrite a number in its own form, and it
 // follows an older version of YAML, in which more words mean true or false.
 func otherwise(n *yamlv3.Node) bool {
-	if null(n) || n.Style&^yamlv3.FlowStyle != 0 {
+	if n.ShortTag() == "!!null" || n.Style&^yamlv3.FlowStyle != 0 {
 		return false
 	}
 	var is any

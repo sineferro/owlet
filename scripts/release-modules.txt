@@ -1,5 +1,6 @@
 # The modules that the released program may link, one path per line. Any other module makes the release fail.
 github.com/fsnotify/fsnotify
+github.com/sineferro/libhootl
 github.com/spf13/cobra
 github.com/spf13/pflag
 go.yaml.in/yaml/v2

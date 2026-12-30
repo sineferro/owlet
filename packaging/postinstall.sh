@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
 # For both the deb and the rpm. While an image is being built, systemd is not running, and the units start at its first boot.
 [ -d /run/systemd/system ] || exit 0
 systemctl daemon-reload

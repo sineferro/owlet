@@ -21,6 +21,7 @@ threat model.
 | The time between two checks for the port, and before opening it again | 100 ms | `command.portTick` | |
 | The time before the same port error is logged again | 1 minute | `command.portQuiet` | Repeats before that are not logged |
 | A clean-up after a signal | 1 s. After that, another signal ends the program at once | | |
+| Runs of `owlet inventory` in one parent directory at a time, by libhootl's lock | 1 | | Another exits at once with code 4 |
 
 `owlet follow` does not wait for a missing port: it exits with code 2. There is no limit on how long a port may stay silent,
 because that means that [nothing has changed](data-path.md#the-port).
