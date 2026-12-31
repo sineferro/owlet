@@ -16,7 +16,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/testing/await"
 )
 
@@ -48,7 +48,7 @@ func TestFollow(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	io.WriteString(in, whole)
-	code := make(chan program.Code, 1)
+	code := make(chan exitcode.Code, 1)
 	go func() { code <- run(ctx, args, io.Discard, t.Output()) }()
 	manager.ready(t)
 	cancel()
@@ -66,7 +66,7 @@ func TestFollowStopsWhileThePortDoesNotOpen(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	args := []string{"follow", "--port", port, "--state", filepath.Join(t.TempDir(), "state.json")}
-	code := make(chan program.Code, 1)
+	code := make(chan exitcode.Code, 1)
 	go func() { code <- run(ctx, args, io.Discard, t.Output()) }()
 	if got := await.Within(t, code, "the end of follow"); got != 0 {
 		t.Error("it was told to stop, and gave", got)

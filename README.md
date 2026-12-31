@@ -2,10 +2,12 @@
 
 <img src="docs/owlet.svg" alt="" width="150" align="right">
 
-[![unit tests][tests badge]][tests] [![release][release badge]][releases]
+[![ci][ci badge]][ci] [![integration][integration badge]][integration] [![release][release badge]][releases]
 
-[tests badge]: https://github.com/sineferro/owlet/actions/workflows/unit.yml/badge.svg?branch=main
-[tests]: https://github.com/sineferro/owlet/actions/workflows/unit.yml?query=branch%3Amain
+[ci badge]: https://github.com/sineferro/owlet/actions/workflows/ci.yml/badge.svg?branch=main
+[ci]: https://github.com/sineferro/owlet/actions/workflows/ci.yml?query=branch%3Amain
+[integration badge]: https://github.com/sineferro/owlet/actions/workflows/integration.yml/badge.svg?branch=main
+[integration]: https://github.com/sineferro/owlet/actions/workflows/integration.yml?query=branch%3Amain
 [release badge]: https://img.shields.io/github/v/release/sineferro/owlet
 [releases]: https://github.com/sineferro/owlet/releases
 
@@ -79,13 +81,13 @@ You need Linux and Go 1.27. The tests also need a C compiler.
 ```
 make build       # the program, ./owlet
 make test        # the tests
-make check       # every check that needs neither a container nor Mokka's library
+make check       # all that CI runs, but for what needs a container, Mokka's library or another project
 make packages    # deb, rpm and tar.gz, with Docker or nerdctl
 ```
 
 ## License
 
-Licensed under Apache-2.0 (`LICENSE`). The patches in `third_party/mokka` contain lines of Mokka's source, which has the same
+Licensed under Apache-2.0 (`LICENSE`). The patches in `third-party/mokka` contain lines of Mokka's source, which has the same
 license. `NOTICE` names it.
 
 Owlet is not affiliated with NVIDIA or endorsed by it. NVIDIA and the names of its products are trademarks of

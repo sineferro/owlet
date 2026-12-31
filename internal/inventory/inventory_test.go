@@ -281,7 +281,7 @@ func TestAToolThatHangs(t *testing.T) {
 	for name, hangs := range map[string]string{
 		"while it prints":     `echo started > "$aside/started"; read x < "$aside/never"`,
 		"after it has closed": `exec >&-; echo started > "$aside/started"; read x < "$aside/never"`,
-		"in a child":          `(read x < "$aside/never") & echo started > "$aside/started"`,
+		"in a child":          `(read x < "$aside/never") & echo started > "$aside/started"; wait`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newServer(t)

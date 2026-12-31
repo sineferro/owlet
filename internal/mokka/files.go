@@ -16,7 +16,7 @@ import (
 )
 
 // These types cover only the parts of Mokka's formats that owlet writes. Mokka's own types depend on the NVML client, which needs
-// cgo, and only the patch in third_party adds a field for a link that is down. The tests read the output with Mokka's own code.
+// cgo, and only the patch in third-party adds a field for a link that is down. The tests read the output with Mokka's own code.
 
 type device struct {
 	Index      int    `json:"index"`

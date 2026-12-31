@@ -1,5 +1,5 @@
-# Local targets that mirror CI (.github/workflows). Plain `make` only builds. `make check` runs the checks that need neither a
-# container nor Mokka's library, and `make help` lists all targets.
+# What CI runs (.github/workflows), and more. Plain `make` only builds. `make check` runs all that CI does but what needs a
+# container or Mokka's library, and `make help` lists all targets.
 
 SHELL      := bash
 GO         ?= go
@@ -14,7 +14,7 @@ TESTFLAGS   = $(if $(COUNT),-count=$(COUNT))
 STAMP      = $(shell scripts/version.sh 2>/dev/null)
 
 .PHONY: all build test race fuzz fmt lint cross spdx reference check mokka test-mokka dist packages test-packages test-modes \
-	clean help
+	verdict clean help
 
 all: build
 
@@ -58,14 +58,20 @@ cross:
 
 ## spdx: check that every source file names its license
 spdx:
-	$(GO) test -run '^TestEveryFileNamesItsLicense$$' .
+	$(GO) test -count=1 -run '^TestEveryFileNamesItsLicense$$' .
 
 ## reference: generate docs/reference from the code. The tests fail if it is out of date
 reference:
 	$(GO) test -count=1 -run '^TestReference$$' ./internal/command ./internal/mokka ./internal/state -update
 
-## check: run every check that needs neither a container nor the library
-check: build lint cross spdx test race test-modes
+## check: run all that CI does but what needs a container or the library, with no test result from the cache
+check: COUNT := 1
+check: build lint cross test race dist test-modes
+	@echo 'check: passed. CI also runs, and this did not:'
+	@echo '  make test-mokka     builds the library of Mokka'
+	@echo '  make test-packages  needs docker or nerdctl'
+	@echo '  integration.yml     needs checkouts of roost and tyto, and a virtual machine:'
+	@echo '                      scripts/check-roost.sh, scripts/check-tyto.sh'
 
 ## mokka: build Mokka's library into local/mokka
 mokka:
@@ -96,6 +102,11 @@ test-packages: packages
 ## test-modes: check that the modes of a package's files do not depend on the builder's umask
 test-modes:
 	scripts/test-modes.sh
+
+## verdict: fail unless each word of RESULTS is success. The job "ci" judges the other jobs so
+verdict:
+	@[ -n "$$RESULTS" ] || { echo 'verdict: RESULTS is empty'; exit 1; }
+	@for r in $$RESULTS; do [ "$$r" = success ] || { echo "a run ended $$r"; exit 1; }; done
 
 ## clean: remove the built program and the test cache
 clean:

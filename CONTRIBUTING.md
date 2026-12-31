@@ -24,7 +24,7 @@ to every change:
 - **Products differ in data, not code.** What a product has belongs in a file, [the GPU file](docs/reference/gpus-file.md). A
   vendor's own terms belong in a view, such as `internal/mokka`.
 - **No vendor's binary** belongs in the repository, a package or a test, and no test may run one.
-- **Mokka.** A change to its library is a patch in `third_party/mokka`. Code that you take from Mokka keeps its
+- **Mokka.** A change to its library is a patch in `third-party/mokka`. Code that you take from Mokka keeps its
   license header.
 - **Layers.** `layers_test.go` says what each package may import, and fails for a package that it does not list, so add a new one
   there first. [Architecture](docs/architecture.md) describes the layers.
@@ -38,12 +38,13 @@ to every change:
 ## Checks
 
 ```
-make check          # build, lint, SPDX headers, arm64, tests, race, file modes in the packages
-make test-mokka     # after a change to internal/mokka or third_party/mokka
+make check          # build, lint, SPDX headers, arm64, tests, race, the programs of a release, file modes in the packages
+make test-mokka     # after a change to internal/mokka or third-party/mokka
 make test-packages  # after a change to packaging, with docker or nerdctl
 ```
 
-CI runs all three on a pull request. `make help` lists all targets, and
+CI runs all three on a pull request. Its workflows run make targets, but for setup, a release, and the checks with other projects,
+which are `scripts/check-roost.sh` and `scripts/check-tyto.sh`. `make help` lists all targets, and
 [the development page](docs/development.md) says what each needs.
 
 ## Commits and pull requests

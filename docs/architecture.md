@@ -52,6 +52,6 @@ opens the port again whenever it ends or a line cannot be read, because tyto sen
 
 - `packaging/` contains the systemd units, the udev rule, the package descriptions and scripts, and the `Dockerfile` that builds
   the files for the packages. The tests in `packaging/test/` run in containers of the supported distributions.
-- `third_party/mokka/` contains the patches to Mokka's library. The library itself is not in the repository:
+- `third-party/mokka/` contains the patches to Mokka's library. The library itself is not in the repository:
   `scripts/build-mokka.sh` builds it.
 - `examples/` contains cloud-init files.

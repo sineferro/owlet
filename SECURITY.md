@@ -28,5 +28,5 @@ This is not one:
 
 - The simulator reports something untrue about the machine. That is what it is for.
 
-The library in `owlet-nvml` is [Mokka](https://github.com/NVIDIA/k8s-test-infra) with [patches](third_party/mokka). Report a
+The library in `owlet-nvml` is [Mokka](https://github.com/NVIDIA/k8s-test-infra) with [patches](third-party/mokka). Report a
 vulnerability that also exists without them to that project.

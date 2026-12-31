@@ -38,8 +38,8 @@ Read `docs/concepts.md` first, then `docs/architecture.md` and the package comme
 Judge every check by its exit code under `set -euo pipefail`. Never grep output for "PASS" or "ok".
 
 ```
-make check          # build, lint, cross, spdx, test, race, test-modes
-make test-mokka     # after a change to internal/mokka or third_party/mokka
+make check          # all that CI runs but the next two and the checks with other projects, and says so at its end
+make test-mokka     # after a change to internal/mokka or third-party/mokka
 make test-packages  # after a change to packaging, with docker or nerdctl
 ```
 

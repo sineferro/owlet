@@ -7,7 +7,7 @@ updates:
     groups:
       gomod:
         update-types: [minor, patch]
-        # The patches in third_party/mokka fit exactly one commit of Mokka, so its update gets a pull request of its own.
+        # The patches in third-party/mokka fit exactly one commit of Mokka, so its update gets a pull request of its own.
         exclude-patterns: ['github.com/NVIDIA/*']
   - package-ecosystem: github-actions
     directory: /

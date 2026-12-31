@@ -1,4 +1,4 @@
 # Work by others, and the GPU file that is in the package, need the review of a code owner.
-/third_party/ @cammoraton
+/third-party/ @cammoraton
 /NOTICE @cammoraton
 /internal/mokka/testdata/ @cammoraton

@@ -1,5 +1,5 @@
 name: release
-# Runs when a tag vX.Y.Z is pushed, or vX.Y.Z-rc.N for a rehearsal. The tagged commit must be on main and have passed every check
+# Runs when a tag vX.Y.Z is pushed, or vX.Y.Z-rc.N for a rehearsal. The tagged commit must be on main and have passed ci
 # there, so no test runs again. The workflow builds the programs and the packages, creates an SBOM for each program, attests
 # everything if the repository is public, and puts it all on a draft release with checksums. You publish the draft by hand,
 # because nothing can be added to a published release. A failed run can be run again: it replaces its own draft. Runs for the same
@@ -12,9 +12,9 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  stamp:
+  build:
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read
@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: the tag is a release's
         run: |
           n='(0|[1-9][0-9]*)'
@@ -35,18 +36,20 @@ jobs:
         run: |
           published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name')
           if grep -qxF -- "$GITHUB_REF_NAME" <<< "$published"; then echo "$GITHUB_REF_NAME is published already"; exit 1; fi
-      - name: the commit is on main and passed every check
+      - name: the commit is on main and passed ci
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           sha=$(git rev-parse HEAD)
           git merge-base --is-ancestor "$sha" origin/main || { echo "the tag is not on main"; exit 1; }
-          for wf in check unit race build mokka packages; do
-            n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$wf.yml" --commit "$sha" --status success \
-              --json databaseId --jq length)
-            [ "$n" -gt 0 ] || { echo "no passing $wf run on $sha: once it has one, run this again"; exit 1; }
-          done
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --commit "$sha" --status success \
+            --json databaseId --jq length)
+          [ "$n" -gt 0 ] || { echo "ci has not passed on $sha: once it has, run this again"; exit 1; }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # compile a release from source only, not from what an earlier run left behind
       - name: the version is the pushed tag and its commit
         id: version
         run: |
@@ -54,58 +57,21 @@ jobs:
           [ "$version" = "$GITHUB_REF_NAME-$(git rev-parse HEAD | cut -c1-7)" ] ||
             { echo "the version '$version' is not the pushed tag and its commit"; exit 1; }
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-  build:
-    needs: stamp
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # the version comes from the tags
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false # compile a release from source only, not from what an earlier run left behind
       - run: scripts/build-release.sh local/dist
-      # This is the syft that sbom-action runs. It is called once for each program, to give each an SBOM (SPDX 2.3) of its own.
-      - id: syft
-        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-      - name: SBOMs, from the programs
-        env:
-          SYFT: ${{ steps.syft.outputs.cmd }}
-        run: |
-          for bin in local/dist/owlet-linux-*; do
-            "$SYFT" scan "file:$bin" -o "spdx-json=$bin.spdx.json"
-          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-programs
           path: local/dist
           if-no-files-found: error
           retention-days: 7
-  packages:
-    needs: stamp
-    runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # the version comes from the tags
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
       - run: make packages VERSION="$GITHUB_REF_NAME"
       - name: the program in them has only allowlisted modules and the right version
         run: |
+          version=$(scripts/version.sh)
           for arch in amd64 arm64; do
             mkdir -p "local/opened/$arch"
             tar -xzf local/packages/owlet_*_linux_$arch.tar.gz -C "local/opened/$arch"
-            scripts/check-release-binary.sh "local/opened/$arch/usr/bin/owlet" "$(scripts/version.sh)"
+            go tool release check "local/opened/$arch/usr/bin/owlet" "$version"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -113,8 +79,26 @@ jobs:
           path: local/packages
           if-no-files-found: error
           retention-days: 7
+      # It is a program of others, so it runs after the rest is handed on.
+      # This is the syft that sbom-action runs. It is called once for each program, to give each an SBOM (SPDX 2.3) of its own.
+      - id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - name: SBOMs, from the programs
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          mkdir local/sboms
+          for bin in local/dist/owlet-linux-*; do
+            "$SYFT" scan "file:$bin" -o "spdx-json=local/sboms/${bin##*/}.spdx.json"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-sboms
+          path: local/sboms
+          if-no-files-found: error
+          retention-days: 7
   draft:
-    needs: [stamp, build, packages]
+    needs: build
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -143,7 +127,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          COMMIT: ${{ needs.stamp.outputs.commit }}
+          COMMIT: ${{ needs.build.outputs.commit }}
         run: |
           now=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
           [ "$now" = "$COMMIT" ] || { echo "$TAG was moved from $COMMIT to $now while this ran"; exit 1; }

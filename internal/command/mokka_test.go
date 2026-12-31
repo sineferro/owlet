@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/testing/await"
 )
 
@@ -64,7 +64,7 @@ func TestMokkaEndsWithTheDirectoryOfTheState(t *testing.T) {
 	manager := systemd(t)
 	args := []string{"mokka", "--gpus", "../mokka/testdata/gpus.yaml", "--state", file, "--dir", t.TempDir()}
 	var says bytes.Buffer
-	code := make(chan program.Code, 1)
+	code := make(chan exitcode.Code, 1)
 	go func() { code <- run(t.Context(), args, io.Discard, &says) }()
 	manager.ready(t)
 	os.RemoveAll(dir)

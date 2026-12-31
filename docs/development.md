@@ -17,12 +17,13 @@ because of the NVML client.
 
 ## Make targets
 
-`make help` lists all targets. `make check` runs every check that needs neither a container nor Mokka's library: build, lint, SPDX
-headers, both architectures, tests, the race detector, and the file modes in the packages. These targets need more:
+`make help` lists all targets. `make check` runs what CI does, but for what needs a container, Mokka's library or another project,
+and names that at its end: build, lint, SPDX headers, both architectures, tests, the race detector, the programs of a release, and
+the file modes in the packages. It runs every test again, and `make check -j2` runs two parts at a time. These targets need more:
 
 | Target | What it does | Needs |
 | --- | --- | --- |
-| `make test-mokka` | Builds the patched library, and checks what a running program sees when the GPUs change. Run it after a change to `internal/mokka` or `third_party/mokka` | `patch`, a C compiler |
+| `make test-mokka` | Builds the patched library, and checks what a running program sees when the GPUs change. Run it after a change to `internal/mokka` or `third-party/mokka` | `patch`, a C compiler |
 | `make test-packages` | Builds the packages, installs, upgrades and removes them in containers of six distributions, and tests the units in a container that runs systemd. Run it after a change to `packaging`. `IMAGES=debian:13` limits it to one distribution | Docker or nerdctl, on amd64 |
 
 ## Tests
@@ -52,16 +53,21 @@ the diff before you commit it.
 `scripts/version.sh` prints the version: the first seven characters of the commit, preceded by the tag if the commit has one, and
 followed by `-dirty` if there are uncommitted changes. The build passes it to the linker, which sets `stamped` in
 the package `main`. In an archive made by git there is no repository to ask, so the script reads
-`scripts/archived.txt`, which git fills in.
+`scripts/archived.txt`, which git fills in. The script is that of
+[libhootl](https://github.com/sineferro/libhootl/blob/main/docs/guides/release.md), in the version that `go.mod` names.
 
 ## CI and releases
 
-CI lints every push. On every pull request and every push to `main` it also runs the tests (`unit.yml`), the race detector
-(`race.yml`), the release build (`build.yml`), `make test-mokka` (`mokka.yml`) and `make test-packages`
-(`packages.yml`). On a pull request the job `full suite` passes only if all of them do, including lint.
+`ci.yml` runs on every pull request, on every push to `main` and by hand. Its last job, `ci`, passes only if all others do, and is
+the one that branch protection requires. The name of each other begins with its group: `lint` runs no program of the project,
+`unit` has the Go tests, and `functional` runs what is built:
+
+- `lint`: `make lint cross`
+- `unit`: `make test race test-modes`
+- `functional / e2e, release`: `make dist test-packages test-mokka`
 
 A release starts when you push a tag, `vX.Y.Z`. `release.yml` does not run the tests again. Instead it refuses to continue unless
-the tagged commit is on `main` and has passed all of these workflows there. It then builds the programs and the packages from
+the tagged commit is on `main` and has passed `ci` there. It then builds the programs and the packages from
 source, and puts them on a draft release, together with an SBOM for each program, the licenses of everything in it, and the
 checksums. You publish the draft by hand. If a run fails, you can run it again: it replaces its own draft. Use a tag such as
 `vX.Y.Z-rc.1` to rehearse a release.
@@ -69,20 +75,21 @@ checksums. You publish the draft by hand. If a run fails, you can run it again: 
 If the tag is moved while `release.yml` runs, it does not create a draft. Do not move a tag after that either: the draft contains
 the files of the commit that was tagged before.
 
-`scripts/check-release-binary.sh` checks each program before it is released. A program may only link the modules that are listed
-in `scripts/release-modules.txt`, so add a new dependency there.
+`go tool release check`, a tool of libhootl, checks each program before it is released. A program has to link exactly the modules
+that are listed in `scripts/release-modules.txt`, so add a new dependency there, and remove one that is gone. `TestReleaseBinary`
+fails otherwise.
 
 ## Other projects
 
-Two workflows check a change against the latest release of a project that owlet works with. They run on every pull request, on
-every push to `main` and by hand. They are advice: a change may need the other project to change too, so `full suite` does not
-include them and a release does not wait for them. If one fails, it shows what the next release of the other project must change.
-You can run their scripts with any source of that project, such as a clone next to this one:
+`integration.yml` checks a change against the latest releases of the projects that owlet works with. It runs on every pull
+request, once a day on `main` and by hand. It is advice: a change may need the other project to change too, so branch protection
+does not require it and a release does not wait for it. If it fails, it shows what the next release of the other project must
+change. You can run its scripts with any source of that project, such as a clone next to this one:
 
-| Workflow | Script | What it does |
-| --- | --- | --- |
-| `tyto.yml` | `scripts/check-tyto.sh ../tyto` | Boots a small guest in tyto, and checks that the values of the machine and the removal of a part reach the state file and Mokka's files. The script's header lists what it needs |
-| `roost.yml` | `scripts/check-roost.sh ../roost` | Has roost sanitize an inventory of invented hardware, and checks that it takes every file and leaves no identifier. It also runs with roost's main branch |
+| Script | What it does |
+| --- | --- |
+| `scripts/check-tyto.sh ../tyto` | Boots a small guest in tyto, and checks that the values of the machine and the removal of a part reach the state file and Mokka's files. The script's header lists what it needs |
+| `scripts/check-roost.sh ../roost` | Has roost sanitize an inventory of invented hardware, and checks that it takes every file and leaves no identifier. It also runs with roost's main branch |
 
 ## Updating Mokka
 

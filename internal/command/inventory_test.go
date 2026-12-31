@@ -14,6 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
 )
 
@@ -30,7 +31,7 @@ func TestInventoryExitCodes(t *testing.T) {
 	for _, c := range []struct {
 		name, tools, args string
 		uid               int
-		code              program.Code
+		code              exitcode.Code
 		stdout, stderr    string
 	}{
 		{"a user", bin, "--out " + out + "/a", 1000, 2, "", "owlet inventory: it must run as root: "},

@@ -31,7 +31,7 @@ description: Use when changing owlet's Go code, tests, generated references, pac
 
 ## Patches to Mokka
 
-Each patch in `third_party/mokka` is on top of the ones before it, at the commit that `go.mod` names, and has to fit without fuzz.
+Each patch in `third-party/mokka` is on top of the ones before it, at the commit that `go.mod` names, and has to fit without fuzz.
 Its head says what it is for, its origin and its licence. A changed file says so in its own header. `make test-mokka` runs the
 patches' own tests too.
 

@@ -5,7 +5,7 @@ package command
 import (
 	"fmt"
 
-	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/spf13/cobra"
 
 	"github.com/sineferro/owlet/internal/mokka"
@@ -30,7 +30,7 @@ The package has an example of the file that describes the GPUs, /usr/share/owlet
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
 		p, err := mokka.Load(gpus)
 		if err != nil {
-			return program.Usage.Of(err)
+			return exitcode.Usage.Of(err)
 		}
 		warn := func(what string) { fmt.Fprintf(cmd.ErrOrStderr(), "%s: %s\n", name, what) }
 		return withCode(mokka.Keep(cmd.Context(), file, p, dir, warn, ready))

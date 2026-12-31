@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
 	"github.com/spf13/cobra"
 
@@ -15,8 +16,8 @@ import (
 )
 
 const (
-	incomplete program.Code = 10
-	nothing    program.Code = 11
+	incomplete exitcode.Code = 10
+	nothing    exitcode.Code = 11
 )
 
 // toolTime is for a large server, on which lshw alone can take a minute.
@@ -58,7 +59,7 @@ listing may then lack something. The directory appears when all tools have ended
 	_ = cmd.MarkFlagRequired("out")
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
 		if uid != 0 {
-			return program.Usagef("it must run as root: for other users lspci and lshw leave things out and do not say so")
+			return exitcode.Usagef("it must run as root: for other users lspci and lshw leave things out and do not say so")
 		}
 		set.Warn = func(what string) { fmt.Fprintf(cmd.ErrOrStderr(), "%s: %s\n", name, what) }
 		err := inventory.Take(cmd.Context(), set)
@@ -68,7 +69,7 @@ listing may then lack something. The directory appears when all tools have ended
 		}
 		switch {
 		case errors.Is(err, inventory.ErrTaken), errors.Is(err, inventory.ErrBusy):
-			return program.Refused.Of(err)
+			return exitcode.Refused.Of(err)
 		case errors.Is(err, inventory.ErrSome):
 			return incomplete.Of(err)
 		case errors.Is(err, inventory.ErrNothing):
@@ -79,10 +80,10 @@ listing may then lack something. The directory appears when all tools have ended
 		return withCode(err)
 	}
 	return program.Exits(cmd,
-		program.Exit{Code: program.Done, Text: "all four files are there"},
-		program.Exit{Code: program.Usage,
+		program.Exit{Code: exitcode.Done, Text: "all four files are there"},
+		program.Exit{Code: exitcode.Usage,
 			Text: "usage error: a bad flag, not root, or a directory that is a link or cannot be written"},
-		program.Exit{Code: program.Refused,
+		program.Exit{Code: exitcode.Refused,
 			Text: "the directory has something in it (with --rotate, something else than an inventory), or another run is " +
 				"at work beside it"},
 		program.Exit{Code: incomplete, Text: "the directory is there, but a file is missing or may lack something"},
