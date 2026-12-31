@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
 )
 
@@ -75,7 +76,7 @@ func TestRoostTakesAnInventory(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name, without string
-		code          program.Code
+		code          exitcode.Code
 	}{{"whole", "", 0}, {"incomplete", "lshw", 10}} {
 		t.Run(c.name, func(t *testing.T) {
 			bin, prints, out := t.TempDir(), t.TempDir(), t.TempDir()

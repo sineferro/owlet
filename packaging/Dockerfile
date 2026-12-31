@@ -13,7 +13,7 @@ WORKDIR /owlet
 COPY go.mod go.sum NOTICE ./
 COPY internal internal
 COPY scripts scripts
-COPY third_party third_party
+COPY third-party third-party
 
 FROM base AS build-library
 ARG ARCH TRIPLET
@@ -25,9 +25,9 @@ FROM base AS build-owlet
 ARG ARCH
 # Copy the whole repository, because the version comes from git.
 COPY . .
-RUN CGO_ENABLED=0 GOARCH=$ARCH go build -o /out/owlet \
-  -ldflags "-X main.stamped=$(scripts/version.sh)" . \
-  && scripts/licenses.sh . > /out/owlet.licenses
+RUN version=$(scripts/version.sh) \
+  && CGO_ENABLED=0 GOARCH=$ARCH go build -o /out/owlet -ldflags "-X main.stamped=$version" . \
+  && go tool release licenses . > /out/owlet.licenses
 
 FROM scratch AS built
 COPY --from=build-library /out /

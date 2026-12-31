@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/libhootl/cli/yamlfile"
+	"github.com/sineferro/libhootl/files/yamlfile"
 )
 
 const headText = "apiVersion: " + apiVersion + "\nkind: " + kind + "\n"

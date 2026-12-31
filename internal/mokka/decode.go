@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"reflect"
 
-	"github.com/sineferro/libhootl/cli/yamlfile"
+	"github.com/sineferro/libhootl/files/yamlfile"
 	yamlv3 "go.yaml.in/yaml/v3"
 	"sigs.k8s.io/yaml" // the one that Mokka uses, so that both understand a file in the same way
 )

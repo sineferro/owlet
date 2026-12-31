@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sineferro/libhootl/cli/yamlfile"
+	"github.com/sineferro/libhootl/files/yamlfile"
 )
 
 // maxGPUs is the most that Mokka's library supports. It silently ignores any more.

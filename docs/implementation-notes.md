@@ -99,4 +99,4 @@ passes the result to the linker, which sets `stamped` in the package `main`. Wit
 reports the version that Go recorded.
 
 **Trap.** With `-trimpath`, Go does not record `-ldflags` in the program, and the linker silently ignores a variable name that
-does not exist. So `scripts/check-release-binary.sh` looks for the version in the finished program.
+does not exist. So `go tool release check` looks for the version in the finished program.

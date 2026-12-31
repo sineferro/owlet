@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
 	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/libhootl/testing/isolate"
@@ -66,7 +67,7 @@ func (m manager) ready(t *testing.T) {
 const whole = `{"format":1,"all":{"a":"1"}}` + "\n"
 
 // run runs a command line.
-func run(ctx context.Context, args []string, stdout, stderr io.Writer) program.Code {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) exitcode.Code {
 	return program.Run(ctx, New(), args, stdout, stderr)
 }
 
@@ -80,7 +81,7 @@ func TestExitCodes(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "state.json"), []byte("{}"), 0o600)
 	for _, c := range []struct {
 		args string
-		code program.Code
+		code exitcode.Code
 		says string
 	}{
 		{"wait --port .", 0, ""},

@@ -13,7 +13,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/clock"
 	"github.com/spf13/cobra"
 )
@@ -42,9 +42,9 @@ wait fails at once.`}
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
 		err := waitPort(cmd.Context(), port, "/sys/bus/pci/devices")
 		if errors.Is(err, fs.ErrNotExist) {
-			return program.Findings.Of(noPort(err))
+			return exitcode.Findings.Of(noPort(err))
 		}
-		return program.Usage.Of(err)
+		return exitcode.Usage.Of(err)
 	}
 	return cmd
 }
@@ -93,9 +93,9 @@ func ready() error {
 	}
 	c, err := net.Dial("unixgram", socket) //nolint:gosec // systemd chooses the socket
 	if err != nil {
-		return program.Internal.Of(err)
+		return exitcode.Internal.Of(err)
 	}
 	defer c.Close()
 	_, err = c.Write([]byte("READY=1"))
-	return program.Internal.Of(err)
+	return exitcode.Internal.Of(err)
 }

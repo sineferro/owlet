@@ -8,6 +8,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 go=${GO:-go} out=$1
 version=$(scripts/version.sh)
+# Found before the environment of the build is set, which is not that of this tool.
+release=$("$go" tool -n release)
 mkdir -p "$out"
 rm -f "$out"/owlet-linux-* "$out/LICENSES.txt"
 # Otherwise the builder's environment would affect the result.
@@ -16,7 +18,7 @@ for arch in amd64 arm64; do
   file=$out/owlet-linux-$arch
   GOOS=linux GOARCH=$arch "$go" build -trimpath \
     -ldflags "-X main.stamped=$version" -o "$file" .
-  scripts/check-release-binary.sh "$file" "$version"
+  "$release" check "$file" "$version"
 done
 # The licenses are the same for both architectures.
-scripts/licenses.sh . > "$out/LICENSES.txt"
+"$release" licenses . > "$out/LICENSES.txt"

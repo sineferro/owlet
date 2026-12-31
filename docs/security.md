@@ -80,7 +80,7 @@ To share an inventory, [sanitize it with roost](guides/inventory.md#take-one) fi
   license.
 - **The library runs inside the program that loads it**, with that program's privileges. The one in `owlet-nvml` is
   [Mokka](https://github.com/NVIDIA/k8s-test-infra), built from source at the commit named in `go.mod`, whose checksum is in
-  `go.sum`, with the patches in [third_party/mokka](../third_party/mokka).
+  `go.sum`, with the patches in [third-party/mokka](../third-party/mokka).
 - **It reads its files from `/run/owlet/mokka`**, unless the program's own environment says otherwise: `MOCK_NVML_CONFIG` and
   `MOCK_NVML_OVERRIDES` name other files, `MOCK_TOPOLOGY_CONFIG` adds one, and `MOCK_NVML_NUM_DEVICES` creates GPUs when there is
   no config. This affects only that program.

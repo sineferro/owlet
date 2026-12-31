@@ -1,42 +1,58 @@
-name: tyto with this owlet
-# Runs this owlet in a virtual machine of the latest tyto release. Runs on every pull request, on every push to main and by hand.
-# A change may need a newer tyto on purpose, so no other workflow waits for this one, and branch protection does not require it.
-# If it fails, it shows what the next tyto must change.
+name: integration
+# Runs this owlet in a virtual machine of the latest tyto release. Then roost, its latest release and its main branch, sanitizes
+# an inventory of this owlet with invented contents.
+# It runs on every pull request, and once a day on main, as the others release without a change here. A change may need another
+# release of theirs on purpose, so branch protection does not require it and no release waits for it.
 on:
-  push:
-    branches: [main]
   pull_request:
+  schedule:
+    - cron: '49 4 * * *'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: tyto-${{ github.ref }}
+  group: integration-${{ github.ref }}
   cancel-in-progress: true
-env:
-  # The QEMU that tyto's own tests use. The runner's is too old for tyto.
-  QEMU_RELEASE: https://github.com/sineferro/qemu-build/releases/download/11.2.0-sineferro-5
-  QEMU_ARCHIVE: qemu-build-11.2.0-a525ab0a6254-linux-x86_64.tar.xz
-  QEMU_SHA256: b7f8ee1be27d0082170a98fd6c3f14cec7a6bd15e43403c3eb2af169bbc668dd
 jobs:
-  tyto:
-    name: the released tyto
+  integration:
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 20
+    env:
+      # The QEMU that tyto's own tests use. The runner's is too old for tyto.
+      QEMU_RELEASE: https://github.com/sineferro/qemu-build/releases/download/11.2.0-sineferro-5
+      QEMU_ARCHIVE: qemu-build-11.2.0-a525ab0a6254-linux-x86_64.tar.xz
+      QEMU_SHA256: b7f8ee1be27d0082170a98fd6c3f14cec7a6bd15e43403c3eb2af169bbc668dd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: the latest release of tyto
+        with:
+          persist-credentials: false
+      - name: their latest releases
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(gh release view -R sineferro/tyto --json tagName --jq .tagName)
-          echo "tyto $tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          for of in tyto roost; do
+            tag=$(gh release view -R "sineferro/$of" --json tagName --jq .tagName)
+            echo "$of $tag"
+            echo "$of=$tag" >> "$GITHUB_OUTPUT"
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: sineferro/tyto
-          ref: refs/tags/${{ steps.latest.outputs.tag }}
+          ref: refs/tags/${{ steps.latest.outputs.tyto }}
           path: tyto
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sineferro/roost
+          ref: refs/tags/${{ steps.latest.outputs.roost }}
+          path: roost
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sineferro/roost
+          ref: refs/heads/main
+          path: roost-main
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -44,6 +60,7 @@ jobs:
           cache-dependency-path: |
             go.sum
             tyto/go.sum
+            roost/go.sum
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/qemu-archive
@@ -71,5 +88,13 @@ jobs:
           for package in *.deb; do dpkg-deb -x "$package" .; done
           echo "KERNEL=$(echo "$PWD"/boot/vmlinuz-*)" >> "$GITHUB_ENV"
           echo "BUSYBOX=$PWD/usr/bin/busybox" >> "$GITHUB_ENV"
-      - name: owlet in a guest of it
+      - name: roost sanitizes an inventory of it
+        if: ${{ !cancelled() }}
+        run: scripts/check-roost.sh roost
+      # roost itself does not try this, so a change there that loses an inventory shows here, before its release.
+      - name: roost's main branch does too
+        if: ${{ !cancelled() }}
+        run: scripts/check-roost.sh roost-main
+      - name: owlet in a guest of tyto
+        if: ${{ !cancelled() }}
         run: scripts/check-tyto.sh tyto

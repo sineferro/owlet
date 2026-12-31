@@ -150,7 +150,7 @@ simulated, not in the guest.
 ## Mokka's library
 
 `make mokka` builds the library into `local/mokka`, from Mokka's source at the commit that `go.mod` names, with the patches in
-[third_party/mokka](../../third_party/mokka). They change this:
+[third-party/mokka](../../third-party/mokka). They change this:
 
 - NVLinks can go down while a program runs, and the number of links includes those that are down.
 - If `config.yaml` is missing or invalid, there are no GPUs. The original shows eight that do not exist.

@@ -20,27 +20,28 @@ func TestReleaseBinary(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	// The check reads the list from the directory that it runs in, so a directory with a shorter list can replace the source.
 	const list = "scripts/release-modules.txt"
 	has, err := os.ReadFile(list)
 	if err != nil {
 		t.Fatal(err)
 	}
-	short := t.TempDir()
-	os.Mkdir(filepath.Join(short, "scripts"), 0o700)
-	os.WriteFile(filepath.Join(short, list), []byte(strings.Replace(string(has), "github.com/spf13/cobra\n", "", 1)), 0o600)
-	script, err := filepath.Abs("scripts/check-release-binary.sh")
-	if err != nil {
-		t.Fatal(err)
+	other := func(name, text string) string {
+		file := filepath.Join(t.TempDir(), name)
+		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return file
 	}
-	for _, c := range []struct{ name, dir, version, says string }{
-		{"as it is", ".", version, ""},
-		{"another version", ".", "v0.0.0-3c2b1a0", "does not hold the version"},
-		{"a module that is not listed", short, version, "\ngithub.com/spf13/cobra\n"},
+	short := other("short", strings.Replace(string(has), "github.com/spf13/cobra\n", "", 1))
+	long := other("long", string(has)+"example.org/gone\n")
+	for _, c := range []struct{ name, list, version, says string }{
+		{"as it is", list, version, ""},
+		{"another version", list, "v0.0.0-3c2b1a0", "does not hold the version"},
+		{"a module that is not listed", short, version, "links github.com/spf13/cobra, which " + short + " does not list"},
+		{"a line that is stale", long, version, long + " lists example.org/gone, which " + bin + " does not link"},
 	} {
-		cmd := exec.CommandContext(t.Context(), script, bin, c.version)
-		cmd.Dir = c.dir
-		out, err := cmd.CombinedOutput()
+		out, err := exec.CommandContext(t.Context(), "go", "tool", "release", "check", "--modules", c.list, bin, c.version).
+			CombinedOutput()
 		if (err == nil) != (c.says == "") || !strings.Contains(string(out), c.says) {
 			t.Errorf("%s: %v\n%s", c.name, err, out)
 		}
