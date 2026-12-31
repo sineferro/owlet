@@ -82,9 +82,9 @@ fails otherwise.
 ## Other projects
 
 `integration.yml` checks a change against the latest releases of the projects that owlet works with. It runs on every pull
-request, once a day on `main` and by hand. It is advice: a change may need the other project to change too, so branch protection
-does not require it and a release does not wait for it. If it fails, it shows what the next release of the other project must
-change. You can run its scripts with any source of that project, such as a clone next to this one:
+request, at each push to `main` and by hand. It is advice: a change may need the other project to change too, so branch
+protection does not require it and a release does not wait for it. If it fails, it shows what the next release of the other
+project must change. You can run its scripts with any source of that project, such as a clone next to this one:
 
 | Script | What it does |
 | --- | --- |
