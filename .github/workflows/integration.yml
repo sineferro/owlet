@@ -90,11 +90,35 @@ jobs:
           echo "BUSYBOX=$PWD/usr/bin/busybox" >> "$GITHUB_ENV"
       - name: roost sanitizes an inventory of it
         if: ${{ !cancelled() }}
+        env:
+          JSONDIR: timings
         run: scripts/check-roost.sh roost
       # roost itself does not try this, so a change there that loses an inventory shows here, before its release.
       - name: roost's main branch does too
         if: ${{ !cancelled() }}
+        env:
+          JSONDIR: timings
         run: scripts/check-roost.sh roost-main
       - name: owlet in a guest of tyto
         if: ${{ !cancelled() }}
         run: scripts/check-tyto.sh tyto
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: timings-integration
+          path: timings/
+          retention-days: 14
+          overwrite: true
+  # Where the time of the tests of the jobs above went.
+  timings:
+    needs: [integration]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    # actions: to read the jobs and artifacts of this run, for the test timings.
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: sineferro/libhootl/actions/timings@0000000000000000000000000000000000000000 # v0.5.0
+        if: ${{ !cancelled() }}

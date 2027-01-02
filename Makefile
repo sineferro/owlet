@@ -110,8 +110,8 @@ GPUS = internal/mokka/testdata/gpus.yaml
 ## test-mokka: check what programs see through that library. For your own GPU file: make test-mokka GPUS=FILE
 test-mokka:
 	scripts/build-mokka.sh local/mokka test
-	OWLET_MOKKA_LIBRARY=$(CURDIR)/local/mokka/libnvidia-ml.so.1 OWLET_GPUS=$(abspath $(GPUS)) \
-		$(GO) test -count=1 -run '^Test(Library|GPUs)' -v ./internal/mokka
+	set -o pipefail; OWLET_MOKKA_LIBRARY=$(CURDIR)/local/mokka/libnvidia-ml.so.1 OWLET_GPUS=$(abspath $(GPUS)) \
+		$(GO) test $(asjson) -count=1 -run '^Test(Library|GPUs)' -v ./internal/mokka $(call keep,mokka)
 
 ## dist: build the program for each architecture of a release into local/dist, with the licenses
 dist:
