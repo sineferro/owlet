@@ -12,6 +12,15 @@ COUNT      ?=
 TESTFLAGS   = $(if $(COUNT),-count=$(COUNT))
 # Empty if neither git nor the archive knows the version. The program then reports what Go knows.
 STAMP      = $(shell scripts/version.sh 2>/dev/null)
+# JSONDIR=<dir> also keeps each run's events as go test -json in that directory, for their times. Call keep ends the
+# command of go test: $(call keep,NAME) writes <dir>/NAME.json and shows the text.
+JSONDIR    ?=
+asjson     = $(if $(JSONDIR),-json)
+keep       = $(if $(JSONDIR),| $(GO) run github.com/sineferro/libhootl/cmd/timings record $(JSONDIR)/$(1).json)
+# What make profile runs, and where it puts the CPU profiles. PROFILE_BENCH=<packages> also profiles the benchmarks of those.
+PROFILE       ?= ./...
+PROFILE_BENCH ?=
+PROFILEDIR    ?= local/profile
 
 .PHONY: all build test race fuzz fmt lint cross spdx reference check mokka test-mokka dist packages test-packages test-modes \
 	verdict clean help
@@ -23,13 +32,30 @@ build:
 	CGO_ENABLED=0 $(GO) build ./...
 	CGO_ENABLED=0 $(GO) build -ldflags '-X main.stamped=$(STAMP)' -o ./owlet .
 
+# go test takes the profile of one package at a time. Each is named after its package, with __ for each slash.
+## profile: a CPU profile of the tests of each package, and of the benchmarks of PROFILE_BENCH, into local/profile
+.PHONY: profile
+profile:
+	@mkdir -p $(PROFILEDIR)/tests $(PROFILEDIR)/benchmarks; \
+	module=$$($(GO) list -m) || exit 1; failed=""; \
+	take() { kind=$$1; pkg=$$2; shift 2; name=$${pkg#"$$module"}; name=$${name#/}; name=$${name:-$${module##*/}}; \
+		$(GO) test -count=1 "$$@" -cpuprofile $(PROFILEDIR)/$$kind/$${name//\//__}.pb.gz -o $(PROFILEDIR)/test.bin $$pkg || \
+			failed="$$failed $$pkg"; }; \
+	tested=$$($(GO) list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' $(PROFILE)) || exit 1; \
+	for pkg in $$tested; do take tests $$pkg; done; \
+	if [ -n "$(PROFILE_BENCH)" ]; then \
+		measured=$$($(GO) list $(PROFILE_BENCH)) || exit 1; \
+		for pkg in $$measured; do take benchmarks $$pkg -run '^$$' -bench .; done; \
+	fi; \
+	if [ -n "$$failed" ]; then echo "profile: failed:$$failed"; exit 1; fi
+
 ## test: run every test
 test:
-	$(GO) test $(TESTFLAGS) ./...
+	set -o pipefail; $(GO) test $(asjson) $(TESTFLAGS) ./... $(call keep,test)
 
 ## race: run every test under the race detector
 race:
-	$(GO) test -race $(TESTFLAGS) ./...
+	set -o pipefail; $(GO) test -race $(asjson) $(TESTFLAGS) ./... $(call keep,race)
 
 ## fuzz: run each fuzz target for FUZZTIME (default 30s); test runs only their seeds
 fuzz:
@@ -70,6 +96,7 @@ check: build lint cross test race dist test-modes
 	@echo 'check: passed. CI also runs, and this did not:'
 	@echo '  make test-mokka     builds the library of Mokka'
 	@echo '  make test-packages  needs docker or nerdctl'
+	@echo '  make profile        measures where the CPU time of the tests goes, and judges nothing'
 	@echo '  integration.yml     needs checkouts of roost and tyto, and a virtual machine:'
 	@echo '                      scripts/check-roost.sh, scripts/check-tyto.sh'
 

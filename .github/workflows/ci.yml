@@ -46,11 +46,19 @@ jobs:
         with:
           go-version-file: go.mod
       - if: ${{ !cancelled() }}
-        run: make test COUNT=1
+        run: make test COUNT=1 JSONDIR=timings
       - if: ${{ !cancelled() }}
-        run: make race COUNT=1
+        run: make race COUNT=1 JSONDIR=timings
       - if: ${{ !cancelled() }}
         run: make test-modes
+      # For the job "ci", which records where the time went.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: timings-unit
+          path: timings/
+          retention-days: 14
+          overwrite: true
   e2e:
     name: functional / e2e, release
     runs-on: ubuntu-26.04
@@ -78,7 +86,11 @@ jobs:
     needs: [lint, unit, e2e]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 5
+    timeout-minutes: 10
+    # actions: to read the jobs and artifacts of this run, for the test timings.
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,3 +98,8 @@ jobs:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: make verdict
+      - uses: sineferro/libhootl/actions/timings@0000000000000000000000000000000000000000 # v0.5.0
+        if: ${{ !cancelled() }}
+        with:
+          # Failed tests of main go to the Sentry of the repository's variable, if it has one.
+          sentry-dsn: ${{ github.ref == 'refs/heads/main' && vars.SENTRY_DSN || '' }}
